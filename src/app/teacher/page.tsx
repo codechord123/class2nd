@@ -117,6 +117,7 @@ function TeacherPage() {
   // 설정 드래프트 — null이면 서버값 사용, 편집 시 모듈형 컨트롤이 직접 값 조작
   const [dRank, setDRank] = useState<number[] | null>(null);
   const [dQuota, setDQuota] = useState<number | null>(null);
+  const [dCharLimit, setDCharLimit] = useState<number | null>(null);
   const [dSeat, setDSeat] = useState<number | null>(null);
   const [dSeatDay, setDSeatDay] = useState<number | null>(null);
   const [dOpen, setDOpen] = useState<number | null>(null);
@@ -384,6 +385,7 @@ function TeacherPage() {
     const next: Partial<ClassSettings> = {
       rankPoints: dRank ?? settings!.rankPoints,
       weeklyReadingQuota: dQuota ?? settings!.weeklyReadingQuota,
+      readingCharLimit: dCharLimit ?? settings!.readingCharLimit,
       seatChangeCost: dSeat ?? settings!.seatChangeCost,
       seatDayCost: dSeatDay ?? settings!.seatDayCost ?? 5,
       requestOpenHour: dOpen ?? settings!.requestOpenHour,
@@ -794,6 +796,27 @@ function TeacherPage() {
                 max={20}
                 onChange={setDQuota}
               />
+            </div>
+            {/* 감상문 정식 등록 최소 글자 수 — 설정 문서엔 있었는데 고칠 화면이 없었다 (사용자 2026-12 "글자수 조절 어디서 했지?") */}
+            <div className="flex items-center justify-between rounded-card bg-ink-50 p-4">
+              <span className="text-sm font-bold text-ink-800">
+                📝 감상문 최소 글자 수
+                <span className="block text-[10px] font-normal text-ink-500">칸을 합친 글자 수 · 이보다 짧으면 임시저장만</span>
+              </span>
+              <select
+                value={dCharLimit ?? settings.readingCharLimit}
+                onChange={(e) => setDCharLimit(Number(e.target.value))}
+                className="rounded-btn border border-ink-300 bg-white px-3 py-2 text-sm font-bold"
+                aria-label="감상문 최소 글자 수"
+              >
+                {[...new Set([300, 400, 500, 600, 700, 800, 900, 1000, 1200, 1500, settings.readingCharLimit])]
+                  .sort((a, b) => a - b)
+                  .map((n) => (
+                    <option key={n} value={n}>
+                      {n}자
+                    </option>
+                  ))}
+              </select>
             </div>
             <div className="flex items-center justify-between rounded-card bg-ink-50 p-4">
               <span className="text-sm font-bold text-ink-800">🎫 자리 변경 비용(실버) · 2주</span>
