@@ -66,6 +66,14 @@ function ReportBody({
   const addComment = useAddReportComment(role === "teacher" ? "teacher" : studentId);
   const deleteComment = useDeleteReportComment();
   const [text, setText] = useState("");
+  // 댓글 칸은 쓰는 만큼 아래로 늘어난다 (사용자 2026-12) — 한 줄로 시작, 최대 8줄쯤에서 스크롤
+  const cmtBox = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = cmtBox.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+  }, [text]);
   const sendingRef = useRef(false); // 같은 틱 더블클릭(또는 Enter+클릭) 이중 댓글 차단
   const sendComment = () => {
     if (sendingRef.current || !text.trim()) return;
@@ -216,8 +224,10 @@ function ReportBody({
             )}
           </div>
         ))}
-        <div className="mt-2.5 flex items-center gap-1.5">
-          <input
+        <div className="mt-2.5 flex items-end gap-1.5">
+          <textarea
+            ref={cmtBox}
+            rows={1}
             value={text}
             onChange={(e) => setText(e.target.value)}
             // 복붙 금지 (사용자 2026-12) — 학생 댓글은 직접 쓴다
@@ -230,7 +240,8 @@ function ReportBody({
               if (role !== "teacher") e.preventDefault();
             }}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
                 sendComment();
               }
             }}
@@ -241,11 +252,11 @@ function ReportBody({
                   ? "친구 댓글에 답글 달기…"
                   : `친구 글의 좋은 점을 ${COMMENT_MIN}자 이상 — 감상문마다 하루 +1점`
             }
-            className="min-w-0 flex-1 rounded-btn border border-ink-300 px-3 py-2 text-sm focus:border-brand focus:outline-none"
+            className="block min-w-0 flex-1 resize-none overflow-y-auto rounded-btn border border-ink-300 px-3 py-2 text-sm leading-6 focus:border-brand focus:outline-none"
           />
           {role !== "teacher" && text.trim() && (
             <span
-              className={`shrink-0 text-[11px] font-bold tabular-nums ${
+              className={`shrink-0 self-center text-[11px] font-bold tabular-nums ${
                 text.replace(/\s+/g, "").length >= COMMENT_MIN ? "text-success" : "text-ink-400"
               }`}
             >
