@@ -319,9 +319,13 @@ async function aggregateDateInner(
   const evalSubmitters = new Set<number>(); // 부서장 평가 제출
   const mvpVoters = new Set<number>(); // 부서장 투표
   const fairVoters = new Set<number>(); // 페어플레이 투표
+  // 💬 감상문 댓글 점수 (사용자 2026-12): 그날 '점수가 되는' 댓글을 단 친구 감상문 id 목록(_cmt, 본인 평가 문서) —
+  //    감상문 하나당 하루 1점, 개인 점수 전용(모둠 점수·MVP 판정 제외). 20자·자동 검수·복붙 금지는 쓰는 쪽에서 판정.
+  const cmtCount: Record<number, number> = {};
   evalSnap.forEach((entry) => {
     const data = entry.data();
     const from = Number(entry.id);
+    if (Array.isArray(data._cmt)) cmtCount[from] = new Set(data._cmt as string[]).size;
     // 부서장 평가 점수는 저장된 숫자 필드가 아니라 체크(_peerChecks)에서 '현재 규칙'으로 다시 계산한다.
     //   → 옛 규칙(−1/−2)으로 저장된 숫자를 무시하고, 재집계만 하면 음수가 자동으로 사라진다(자기 치유).
     const pc = data._peerChecks as Record<string, boolean[]> | undefined;
@@ -656,6 +660,7 @@ async function aggregateDateInner(
     const b = baseParts[s.id];
     const mvp = (mvpPts[s.id] ?? 0) * ev.mvp; // 이벤트 배수 (MVP 점수)
     const late = s.inactive ? 0 : -(lateMinus[s.id] ?? 0);
+    const cmt = s.inactive ? 0 : (cmtCount[s.id] ?? 0);
     rows[s.id] = {
       peer: b.peer,
       groupRank: b.groupRank,
@@ -669,7 +674,8 @@ async function aggregateDateInner(
       read: b.read,
       best: 0, // 오늘의 모둠 보너스는 아래에서 선정 후 가산
       ...(late ? { late } : {}),
-      total: b.sum + mvp + late,
+      ...(cmt ? { cmt } : {}),
+      total: b.sum + mvp + late + cmt,
     };
   }
 
@@ -919,7 +925,8 @@ async function aggregateDateInner(
 
   return {
     date,
-    evaluatorCount: evalSnap.size,
+    // 기분·감상문 댓글 점수만 있는 문서는 평가 제출이 아니다
+    evaluatorCount: evalSnap.docs.filter((e) => Object.keys(e.data()).some((k) => k !== "_mood" && k !== "_cmt")).length,
     groupRanks: ranks,
     milestoneSilver: ms.silver,
     milestoneGold: ms.gold,
@@ -1359,7 +1366,8 @@ export async function addBonus(date: string, studentId: number, delta: number): 
           (prevRow.mvp ?? 0) +
           (prevRow.read ?? 0) +
           (prevRow.best ?? 0) +
-          (prevRow.late ?? 0),
+          (prevRow.late ?? 0) +
+          (prevRow.cmt ?? 0), // 💬 감상문 댓글
       };
       const cum = cumSnap.exists() ? cumSnap.data() : {};
       const prevCum =

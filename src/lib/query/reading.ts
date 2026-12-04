@@ -20,6 +20,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { guardText } from "@/lib/textGuard";
+import { commentProblem, myRecentComments, rememberComment } from "@/lib/commentGuard";
 import { kstDateOf, todayKST, weekOfDate } from "@/lib/date";
 import { SEMESTER_START, TOTAL_WEEKS } from "@/lib/schedule";
 
@@ -211,13 +212,28 @@ export function useMyDrafts(myId: number | null) {
   });
 }
 
-/** 감상문 댓글 — board와 동일한 arrayUnion 패턴 (추가 읽기 0) */
+/**
+ * 감상문 댓글 — board와 동일한 arrayUnion 패턴 (추가 읽기 0).
+ * 💬 학생 댓글 +1점 (사용자 2026-12): 친구 감상문에 단 댓글은 감상문 하나당 하루 1점(개인 점수 전용).
+ *    점수 재료는 '내 평가 문서'(evaluations/{오늘}/entries/{나})의 _cmt 배열에 감상문 id를 넣는 것 —
+ *    집계가 이미 읽는 문서라 추가 읽기 0, arrayUnion이라 같은 글에 여러 번 달아도 1점.
+ *    학생 댓글은 자동 검수(commentGuard: 20자↑·반복·낱자·돌려쓰기)를 통과해야 등록된다.
+ *    돌려주는 값: 이번 댓글로 점수가 붙었으면 true (토스트용).
+ */
 export function useAddReportComment(author: number | "teacher" | null) {
   const qc = useQueryClient();
-  return async (reportId: string, text: string) => {
+  return async (report: Pick<ReadingReport2, "id" | "studentId">, text: string): Promise<boolean> => {
     if (author == null) throw new Error("로그인이 필요해요.");
     if (!text.trim()) throw new Error("내용을 입력해주세요.");
-    if (author !== "teacher") guardText(text, "댓글");
+    if (author !== "teacher") {
+      guardText(text, "댓글");
+      // 내가 전에 쓴 댓글(이 기기 기록 + 화면에 불러온 감상문들) — 같은 댓글 돌려쓰기 막기
+      const mine = new Set(myRecentComments());
+      for (const [, list] of qc.getQueriesData<ReadingReport2[]>({ queryKey: ["readingReports"] }))
+        for (const r of list ?? []) for (const c of r.comments ?? []) if (c.studentId === author) mine.add(c.text);
+      const problem = commentProblem(text, [...mine]);
+      if (problem) throw new Error(problem);
+    }
     const comment: ReportComment = {
       // 같은 밀리초 동시 작성 시 id 충돌 방지 (board와 동일)
       id: Date.now() * 1000 + Math.floor(Math.random() * 1000),
@@ -226,12 +242,29 @@ export function useAddReportComment(author: number | "teacher" | null) {
       createdAt: Date.now(),
     };
     const { arrayUnion, updateDoc } = await import("firebase/firestore");
-    await updateDoc(doc(db(), "readingReports", reportId), { comments: arrayUnion(comment) });
+    await updateDoc(doc(db(), "readingReports", report.id), { comments: arrayUnion(comment) });
     qc.setQueriesData({ queryKey: ["readingReports"] }, (prev: ReadingReport2[] | undefined) =>
       prev?.map((r) =>
-        r.id === reportId ? { ...r, comments: [...(r.comments ?? []), comment] } : r
+        r.id === report.id ? { ...r, comments: [...(r.comments ?? []), comment] } : r
       )
     );
+    if (author === "teacher") return false;
+    rememberComment(comment.text);
+    if (report.studentId === author) return false; // 내 글에 단 댓글은 점수 없음
+    const today = todayKST();
+    const key = `class2nd-cmt-${today}`;
+    let done: string[] = [];
+    try {
+      done = JSON.parse(localStorage.getItem(key) ?? "[]");
+    } catch {}
+    const first = !done.includes(report.id);
+    try {
+      await setDoc(doc(db(), "evaluations", today, "entries", String(author)), { _cmt: arrayUnion(report.id) }, { merge: true });
+      localStorage.setItem(key, JSON.stringify([...new Set([...done, report.id])]));
+    } catch {
+      return false; // 댓글은 등록됐고 점수 기록만 실패 — 조용히 (다음 댓글 때 다시)
+    }
+    return first;
   };
 }
 
@@ -241,7 +274,7 @@ export function useDeleteReportComment() {
     // arrayRemove(원자적) — 배열 재기록이면 낡은 캐시로 남의 새 댓글이 지워지는 꼬임 발생
     const target = (report.comments ?? []).find((c) => c.id === commentId);
     if (!target) return;
-    const { updateDoc, arrayRemove } = await import("firebase/firestore");
+    const { updateDoc, arrayRemove, arrayUnion } = await import("firebase/firestore");
     await updateDoc(doc(db(), "readingReports", report.id), { comments: arrayRemove(target) });
     qc.setQueriesData({ queryKey: ["readingReports"] }, (prev: ReadingReport2[] | undefined) =>
       prev?.map((r) =>
@@ -250,6 +283,30 @@ export function useDeleteReportComment() {
           : r
       )
     );
+    // 💬 지운 댓글이 그날 이 감상문의 유일한 댓글이었으면 그날 댓글 점수도 거둔다 (달았다 지웠다 반복 방지·선생님 정리)
+    if (typeof target.studentId !== "number" || target.studentId === report.studentId) return;
+    const day = kstDateOf(target.createdAt);
+    const others = (report.comments ?? []).some(
+      (c) => c.id !== commentId && c.studentId === target.studentId && kstDateOf(c.createdAt) === day
+    );
+    if (others) return;
+    try {
+      await setDoc(
+        doc(db(), "evaluations", day, "entries", String(target.studentId)),
+        { _cmt: arrayRemove(report.id) },
+        { merge: true }
+      );
+      if (day < todayKST())
+        // 지난 날짜는 다음 교사 접속 때 그날만 다시 집계 (감상문 삭제와 같은 길)
+        await setDoc(doc(db(), "classData", "autoRun"), { redoDates: arrayUnion(day) }, { merge: true }).catch(() => {});
+      try {
+        const key = `class2nd-cmt-${day}`;
+        const done = JSON.parse(localStorage.getItem(key) ?? "[]") as string[];
+        localStorage.setItem(key, JSON.stringify(done.filter((x) => x !== report.id)));
+      } catch {}
+    } catch {
+      // 점수 회수 실패는 조용히 — 선생님이 다시 지우면 다시 시도된다
+    }
   };
 }
 

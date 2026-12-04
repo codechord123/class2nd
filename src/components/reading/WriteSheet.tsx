@@ -1,6 +1,7 @@
 "use client";
 // 감상문 전용 전체화면 쓰기 시트 — 긴 글도 편하게. 넓은 입력 + 고정 상/하단 바.
 // 시인성: placeholder에만 의존하지 않고 항목마다 진한 라벨, 흰 입력칸 + 또렷한 테두리.
+import ReportGuide, { GUIDE_EXAMPLES, GUIDE_TIPS } from "@/components/reading/ReportGuide";
 import { useEffect, useRef, useState } from "react";
 import {
   useSaveReport,
@@ -133,6 +134,24 @@ export default function WriteSheet({
   const presetGuided = () =>
     setEnabled(new Set<BodyKey>([...SECTIONS.filter((s) => s.defaultOn).map((s) => s.key), ...keysWithText()]));
   const presetFree = () => setEnabled(new Set<BodyKey>(["freeText", ...keysWithText()]));
+
+  // 📖 예시 튜토리얼 — 처음 감상문을 쓰는 날 자동으로 한 번(이 기기·학생별), 언제든 '예시 보기'로 다시
+  const guideKey = `class2nd-report-guide-${studentId}`;
+  const [guideOpen, setGuideOpen] = useState(() => {
+    if (initial) return false; // 이어 쓰기·수정은 바로 쓰게
+    try {
+      return !localStorage.getItem(guideKey);
+    } catch {
+      return false;
+    }
+  });
+  const closeGuide = () => {
+    setGuideOpen(false);
+    try {
+      localStorage.setItem(guideKey, "1");
+    } catch {}
+  };
+  const [exampleOf, setExampleOf] = useState<BodyKey | null>(null); // 칸 옆 '예시'로 펼친 칸
   const presetReview = () => setEnabled(new Set<BodyKey>([...REVIEW_KEYS, ...keysWithText()]));
 
   // ── 자동저장(localStorage) — 쓰다가 크래시·새로고침·실수로 닫혀도 복구 ──
@@ -331,10 +350,16 @@ export default function WriteSheet({
         <button onClick={() => void handleClose()} className="press text-sm font-bold text-ink-600">
           ← 닫기
         </button>
-        <span className="text-base font-extrabold text-ink-900">
+        <span className="flex items-center gap-2 text-base font-extrabold text-ink-900">
           {/* 방학(개학 전)엔 주차가 아직 없다 — 런처 버튼의 "🏖️ 방학" 표기와 일치시킴 */}
           감상문 {editingReport ? "수정" : "쓰기"} ·{" "}
           {todayKST() < SEMESTER_START ? "🏖️ 방학" : `${week}주차`}
+          <button
+            onClick={() => setGuideOpen(true)}
+            className="press rounded-full bg-ink-100 px-2.5 py-1 text-[12px] font-bold text-ink-700 hover:bg-ink-200"
+          >
+            📖 예시 보기
+          </button>
         </span>
         {/* 정식본 수정 중엔 임시저장 숨김 — 초안 복사본이 생겨 나중에 중복 등록(+1)되는 사고 방지 */}
         {editingReport ? (
@@ -483,7 +508,32 @@ export default function WriteSheet({
           </div>
           <div className="mt-3 space-y-3">
             {SECTIONS.filter((s) => enabled.has(s.key)).map((s) => (
-              <Field key={s.key} label={s.label}>
+              <Field
+                key={s.key}
+                label={
+                  <span className="flex items-center gap-2">
+                    {s.label}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault(); // 라벨 클릭이 입력 칸으로 가지 않게
+                        setExampleOf((x) => (x === s.key ? null : s.key));
+                      }}
+                      className="rounded-full bg-ink-100 px-2 py-0.5 text-[11px] font-bold text-ink-600 hover:bg-ink-200"
+                    >
+                      {exampleOf === s.key ? "예시 닫기" : "예시"}
+                    </button>
+                  </span>
+                }
+              >
+                {exampleOf === s.key && (
+                  <span className="mb-2 block select-none rounded-btn border border-ink-200 bg-ink-50 px-3 py-2 text-[13px] leading-6 text-ink-700">
+                    <b className="text-ink-800">✏️ {GUIDE_TIPS[s.key]}</b>
+                    <br />
+                    {GUIDE_EXAMPLES[s.key]}
+                    <span className="mt-1 block text-[11px] text-ink-400">예시 책: 흥부와 놀부 — 내 책, 내 생각으로 써요</span>
+                  </span>
+                )}
                 <Textarea
                   value={((form as unknown as Record<string, string | undefined>)[s.key] ?? "") as string}
                   onChange={(e) => onBodyChange(s.key, e)}
@@ -540,6 +590,14 @@ export default function WriteSheet({
           </div>
         </div>
       </footer>
+      {guideOpen && (
+        <ReportGuide
+          keys={SECTIONS.filter((x) => enabled.has(x.key)).map((x) => x.key)}
+          labelOf={(k) => SECTIONS.find((x) => x.key === k)?.label ?? k}
+          minChars={charLimit}
+          onClose={closeGuide}
+        />
+      )}
     </div>
   );
 }

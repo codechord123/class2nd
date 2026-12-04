@@ -71,6 +71,7 @@ export default function MyRecord({
     { key: "mvp", icon: "⭐", label: "MVP" },
     { key: "best", icon: "👑", label: "오늘의 모둠" },
     { key: "read", icon: "🐢", label: "독서" },
+    { key: "cmt", icon: "💬", label: "감상문 댓글" },
     { key: "bonus", icon: "🎁", label: "선생님 보너스" },
     { key: "late", icon: "📚", label: "도서 연체" },
   ] as const;
@@ -94,6 +95,7 @@ export default function MyRecord({
         { icon: "⭐", label: "MVP", v: myRow.mvp ?? 0 },
         { icon: "👑", label: "오늘의 모둠", v: myRow.best ?? 0 },
         { icon: "🐢", label: "독서", v: myRow.read ?? 0 },
+        { icon: "💬", label: "감상문 댓글", v: myRow.cmt ?? 0 },
         { icon: "🎁", label: "선생님 보너스", v: myRow.bonus ?? 0 },
         { icon: "📚", label: "도서 연체", v: myRow.late ?? 0 },
       ]

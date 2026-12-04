@@ -49,6 +49,7 @@ export interface DailyScoreRow {
   read?: number; // 그날 감상문 편수 (하루 2권까지만 점수 — 권수 기록은 캡 없음)
   best?: number; // 오늘의 모둠(모둠 점수 1위)에 뽑히면 +1 (판정 후 맨 마지막 가산 — 순환 없음)
   late?: number; // 📚 도서 연체 감점 (음수, 개인 전용 — 모둠 점수 미포함)
+  cmt?: number; // 💬 친구 감상문에 단 댓글 (감상문 하나당 하루 +1, 개인 전용 — 모둠 점수·MVP 판정 미포함)
   total: number;
 }
 export type DailyScores = Record<number, DailyScoreRow>; // studentId → row

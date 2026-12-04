@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSettings } from "@/lib/query/settings";
 import { aggregateDate } from "@/lib/aggregate";
 import { useSession } from "@/stores/session";
+import { COMMENT_MIN } from "@/lib/commentGuard";
 import { nameInitial, studentById } from "@/lib/roster";
 import { loadS1TurtleReading } from "@/lib/staticData";
 import { kstDateOf, todayKST, weekOfDate } from "@/lib/date";
@@ -69,8 +70,14 @@ function ReportBody({
   const sendComment = () => {
     if (sendingRef.current || !text.trim()) return;
     sendingRef.current = true;
-    void addComment(r.id, text)
-      .then(() => setText(""), (err: Error) => toast(err.message, "error"))
+    void addComment(r, text)
+      .then(
+        (scored) => {
+          setText("");
+          if (scored) toast("💬 댓글 고마워요! 감상문 댓글 +1점 (오늘 집계에 들어가요)", "success");
+        },
+        (err: Error) => toast(err.message, "error")
+      )
       .finally(() => {
         sendingRef.current = false;
       });
@@ -213,14 +220,38 @@ function ReportBody({
           <input
             value={text}
             onChange={(e) => setText(e.target.value)}
+            // 복붙 금지 (사용자 2026-12) — 학생 댓글은 직접 쓴다
+            onPaste={(e) => {
+              if (role === "teacher") return;
+              e.preventDefault();
+              toast("댓글은 붙여넣기 말고 직접 써 주세요 ✍️", "warn");
+            }}
+            onDrop={(e) => {
+              if (role !== "teacher") e.preventDefault();
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                 sendComment();
               }
             }}
-            placeholder="응원 댓글 달기…"
+            placeholder={
+              role === "teacher"
+                ? "댓글 달기…"
+                : r.studentId === studentId
+                  ? "친구 댓글에 답글 달기…"
+                  : `친구 글의 좋은 점을 ${COMMENT_MIN}자 이상 — 감상문마다 하루 +1점`
+            }
             className="min-w-0 flex-1 rounded-btn border border-ink-300 px-3 py-2 text-sm focus:border-brand focus:outline-none"
           />
+          {role !== "teacher" && text.trim() && (
+            <span
+              className={`shrink-0 text-[11px] font-bold tabular-nums ${
+                text.replace(/\s+/g, "").length >= COMMENT_MIN ? "text-success" : "text-ink-400"
+              }`}
+            >
+              {text.replace(/\s+/g, "").length}/{COMMENT_MIN}
+            </span>
+          )}
           <button
             onClick={sendComment}
             disabled={!text.trim()}

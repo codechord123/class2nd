@@ -11,7 +11,10 @@ export default function TodaySubmissionsPanel({ date }: { date: string }) {
   const { data, isFetching, refetch, dataUpdatedAt } = useDaySubmissions(date);
 
   const entries = data ?? [];
-  const submitted = new Set(entries.map((e) => e.id));
+  // 기분(_mood)·감상문 댓글 점수(_cmt)만 있는 문서는 '평가 제출'이 아니다 — 그 둘은 평가 전에도 쌓인다
+  const submitted = new Set(
+    entries.filter((e) => Object.keys(e.data).some((k) => k !== "_mood" && k !== "_cmt")).map((e) => e.id)
+  );
 
   // 원시 데이터 미리보기 (집계와 동일한 무효화 규칙: 자기 투표·자기 칭찬 제외)
   const mvpVotes: Record<number, number> = {};
