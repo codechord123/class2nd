@@ -88,7 +88,7 @@ Firestore 무료 한도 안에서 25명이 매일 쓰는 게 목표. **모든 �
   (TodaySubmissionsPanel·evaluatorCount).
 - **📖 감상문 예시 튜토리얼** (사용자 2026-12): 쓰기 화면을 처음 여는 날 자동으로(이 기기·학생별 한 번) 켜 둔 칸 순서대로
   '무엇을 쓰는지 + 예시'(「흥부와 놀부」 — 저작권 없는 옛이야기)를 한 장씩, 마지막에 전체 예시·글자 수. 언제든 '📖 예시 보기',
-  칸 이름 옆 '예시'로 그 칸만 펼침. 예시는 글자 선택 막음(따라 쓰기 방지). `components/reading/ReportGuide.tsx`.
+  칸 이름 옆 '예시'로 그 칸만 펼침, 빈 칸엔 회색 placeholder로 '물음 + 예) 예시'(사용자 2026-12, 칸은 최소 5줄). 예시는 글자 선택 막음(따라 쓰기 방지). `components/reading/ReportGuide.tsx`.
 - **부서장 평가 = O/X 미션당 +0.5점 (0/0.5/1, 마이너스 없음)** — `peerScoreFromChecks`.
   MVP: 모둠 1위 +1, 학급 1위 +1 가산(합 +2). 오늘의 모둠: 모둠원 전원 +1 (최종 합산 후).
 - 데일리 점수 행 구조: `{peer, groupRank, bonus, mission, comp, boss, fair, allDone, mvp, read, best, late?, total}`.

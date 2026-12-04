@@ -541,12 +541,13 @@ export default function WriteSheet({
                   onDrop={onDropBody}
                   onCompositionStart={() => onCompStart(s.key)}
                   onCompositionEnd={(e) => onCompEnd(s.key, e)}
-                  placeholder={
+                  // 빈 칸엔 회색으로 '물음 + 예시' (사용자 2026-12: "글 쓰는 칸에도 회색으로 예시") — 쓰기 시작하면 사라진다
+                  placeholder={`${
                     (s.key === "summary" || s.key === "scene" || s.key === "quote" || s.key === "thoughts"
                       ? prompts[s.key]
-                      : s.placeholder) || s.placeholder
-                  }
-                  rows={s.rows}
+                      : s.placeholder) || GUIDE_TIPS[s.key]
+                  }\n\n예) ${GUIDE_EXAMPLES[s.key]}`}
+                  rows={Math.max(s.rows, 5)} // 회색 예시가 잘리지 않게 최소 5줄
                 />
               </Field>
             ))}
