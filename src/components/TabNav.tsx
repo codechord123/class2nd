@@ -53,6 +53,7 @@ export const NAV: NavGroup[] = [
     icon: "life",
     children: [
       { href: "/us", label: "마음 나누기" },
+      { href: "/live", label: "실시간 질문" },
       { href: "/letters", label: "우체통", studentOnly: true },
       { href: "/seats", label: "자리" },
       { href: "/guide", label: "안내" },

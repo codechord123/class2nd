@@ -509,6 +509,28 @@ service cloud.firestore {
       allow delete: if isTeacher();
     }
 
+    // 💬 실시간 질문 답: menti/{run} = { a: {번호: {v, t}}, by } (사용자 2026-12 — 멘티미터식 워드클라우드)
+    //   학생은 '선생님이 지금 띄워 열어 둔 질문(classData/mentiLive)'에만, 내 번호 칸 하나만 쓴다.
+    //   읽기는 선생님만 — 결과는 큰 화면에서만 보고 학생 기기는 친구 답을 읽지 않는다.
+    function mentiOpen(run) {
+      let l = get(/databases/$(database)/documents/classData/mentiLive).data;
+      return 'run' in l && l.run == run && 'open' in l && l.open == true;
+    }
+    match /menti/{run} {
+      allow read, delete: if isTeacher();
+      allow create: if isTeacher() || (isAuthed() && mentiOpen(run)
+        && request.resource.data.keys().hasOnly(['a', 'by'])
+        && request.resource.data.by is int
+        && ownsStudent(string(request.resource.data.by))
+        && request.resource.data.a.keys().hasOnly([string(request.resource.data.by)]));
+      allow update: if isTeacher() || (isAuthed() && mentiOpen(run)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['a', 'by'])
+        && request.resource.data.by is int
+        && ownsStudent(string(request.resource.data.by))
+        && request.resource.data.a.diff(resource.data.a).affectedKeys()
+             .hasOnly([string(request.resource.data.by)]));
+    }
+
     // 그 외 모든 경로는 차단
     match /{document=**} {
       allow read, write: if false;

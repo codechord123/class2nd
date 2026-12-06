@@ -14,6 +14,7 @@ export const TOOLS = [
   { href: "/tools/pick", label: "뽑기", emoji: "🎲", desc: "우리 반 이름·번호·직접 입력에서 공정하게" },
   { href: "/tools/check", label: "체크리스트", emoji: "✅", desc: "숙제 제출 확인·오늘 할 일" },
   { href: "/tools/noise", label: "소음", emoji: "🔊", desc: "마이크로 교실 소리를 재고 기준을 넘으면 알려요" },
+  { href: "/tools/menti", label: "실시간 질문", emoji: "💬", desc: "질문을 띄우면 아이들 답이 워드클라우드·막대로" },
 ] as const;
 
 /** 도구 사이 이동 — 세그먼트 컨트롤 모양의 링크 (Apple 3단: 페이지 안 전환) */

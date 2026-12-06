@@ -9,6 +9,7 @@ import { useSession } from "@/stores/session";
 import { TeamScreen } from "@/components/team/TeamScreen";
 import MyStatus from "@/components/home/MyStatus";
 import CustomLinks from "@/components/CustomLinks";
+import LiveQuestionCard from "@/components/menti/LiveQuestionCard";
 
 export default function TodayPage() {
   const { role } = useSession();
@@ -19,6 +20,7 @@ export default function TodayPage() {
   if (role !== "student") return null;
   return (
     <div className="space-y-6">
+      <LiveQuestionCard />
       <TeamScreen mode="today" aside={<MyStatus variant="aside" />} />
       <CustomLinks />
     </div>
