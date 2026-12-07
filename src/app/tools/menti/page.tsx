@@ -26,7 +26,7 @@ import MentiBoard, { downloadResultPng } from "@/components/menti/MentiBoard";
 import { useFeedback } from "@/components/ui/Feedback";
 import { FocusButton, useFocusMode } from "@/components/tools/ToolsShell";
 
-const POLL_MS = 3000;
+const POLL_MS = 4000; // 답 문서 하나 — 탭이 보이고 발표 중일 때만
 const typeOf = (t: MentiType) => MENTI_TYPES.find((x) => x.key === t)!;
 
 const blankQ = (type: MentiType): MentiQ => ({

@@ -158,16 +158,18 @@ export function useMentiAnswers(run: string | null | undefined, poll: number | f
     queryKey: ["mentiAnswers", run],
     enabled: !!run,
     queryFn: async (): Promise<MentiAnswers> => {
-      const read = async (r: ReturnType<typeof ansRef>) => {
+      const read = async (r: ReturnType<typeof ansRef>): Promise<MentiAnswers | null> => {
         try {
           const s = await getDoc(r);
           return (s.exists() ? (s.data().a as MentiAnswers) : undefined) ?? {};
         } catch {
-          return {}; // 규칙 게시 전엔 menti 읽기가 거부된다
+          return null; // 규칙 게시 전엔 menti 읽기가 거부된다
         }
       };
-      const [a, b] = await Promise.all([read(ansRef(run!)), read(ansFallbackRef(run!))]);
-      const out: MentiAnswers = { ...a };
+      // 읽기 예산: 정식 자리를 읽을 수 있으면(=규칙 게시됨) 학생도 정식 자리에 쓰므로 예비 자리는 읽지 않는다
+      const a = await read(ansRef(run!));
+      const b = (a === null ? await read(ansFallbackRef(run!)) : null) ?? {};
+      const out: MentiAnswers = { ...(a ?? {}) };
       for (const [k, x] of Object.entries(b)) if (!out[k] || out[k].t < x.t) out[k] = x;
       return out;
     },
