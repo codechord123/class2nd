@@ -16,18 +16,15 @@ export default function LivePage() {
   useEffect(() => {
     if (role === "teacher") router.replace("/tools/menti");
   }, [role, router]);
-  // 읽기 예산 (2026-12 무료 한도 초과 뒤, 사용자 "더 줄여야 해"): 예전엔 25명 × 5초 = 분당 300읽기였다.
-  //   · 질문이 열려 있을 때만 15초마다 (25명 = 분당 100읽기). 보낼 땐 서버를 다시 확인하므로 늦게 따라와도 안전.
-  //   · 질문이 없거나 닫혔거나 30분 넘게 그대로면(끝내기를 잊음) 주기 확인을 아예 안 한다 — 화면을 다시 볼 때와
-  //     '새 질문 확인' 버튼으로만. 켜 둔 채 둔 기기는 읽기 0.
-  const { data: liveNow } = useMentiLive(false);
-  const active = isLiveActive(liveNow);
-  const { data: live, isLoading, refetch, isFetching } = useMentiLive(role === "student" && active ? 15000 : false);
+  // 읽기 예산 (2026-12 무료 한도 초과 뒤, 사용자 확정 "학생은 버튼으로만 확인"): 학생 기기는 주기적으로 읽지 않는다.
+  //   예전엔 25명 × 5초 = 분당 300읽기. 지금은 화면을 열 때·다시 볼 때·'새 질문 받기'를 누를 때만 문서 하나.
+  //   결과는 큰 화면(선생님)에서만 보므로 학생은 질문을 받아 답만 내면 된다. 보낼 땐 서버를 다시 확인한다.
+  const { data: live, isLoading, refetch, isFetching } = useMentiLive(false);
   const checkBtn = (label: string) => (
     <button
       onClick={() => void refetch()}
       disabled={isFetching}
-      className="press mx-auto mt-3 block h-10 rounded-full bg-ink-100 px-4 text-[13px] font-bold text-ink-700 disabled:opacity-50"
+      className="press mx-auto mt-4 block h-12 rounded-full bg-brand px-6 text-[15px] font-bold text-white disabled:opacity-50"
     >
       {isFetching ? "확인 중…" : label}
     </button>
@@ -41,13 +38,13 @@ export default function LivePage() {
         ) : live && isLiveActive(live) ? (
           <>
             <MentiAnswerForm live={live} sid={studentId} />
-            <p className="mt-4 text-center text-[12px] text-ink-400">선생님이 다음 질문으로 넘기면 15초 안에 바뀌어요</p>
-            {checkBtn("🔄 다음 질문 지금 확인")}
+            <p className="mt-5 text-center text-[12.5px] text-ink-500">선생님이 다음 질문을 띄우면 아래 버튼을 눌러요</p>
+            {checkBtn("🔄 다음 질문 받기")}
           </>
         ) : (
           <>
             <EmptyState emoji="💬" title="지금 열린 질문이 없어요" desc="선생님이 질문을 띄우면 아래 버튼을 눌러 주세요." />
-            {checkBtn("🔄 새 질문 확인")}
+            {checkBtn("🔄 새 질문 받기")}
           </>
         )}
       </Card>

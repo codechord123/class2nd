@@ -441,7 +441,7 @@ function Presenter({
         {q.text}
       </h2>
       <p className="mt-2 text-center text-[14px] font-bold text-ink-500">
-        <span className="text-ink-900">{people}</span> / {roster}명 답함 · 학생: 생활 › 실시간 질문 → ‘새 질문 확인’
+        <span className="text-ink-900">{people}</span> / {roster}명 답함 · 학생: 생활 › 실시간 질문 → ‘새 질문 받기’
       </p>
       {live.open && (!active || idle) && (
         <p className="mx-auto mt-2 flex flex-wrap items-center justify-center gap-2 rounded-full bg-warn-weak px-4 py-1.5 text-[12.5px] font-bold text-warn">
@@ -467,7 +467,7 @@ function Presenter({
           answers={answers}
           hidden={hidden}
           hideResults={hideResults}
-          emptyHint="학생: 생활 › 실시간 질문에서 ‘새 질문 확인’ (또는 오늘 화면 새로고침)"
+          emptyHint="학생: 생활 › 실시간 질문에서 ‘새 질문 받기’ (또는 오늘 화면 새로고침)"
           onWordClick={(s, at) => setPop({ s, ...at })}
           className="absolute inset-0"
         />
