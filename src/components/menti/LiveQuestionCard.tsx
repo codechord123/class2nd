@@ -4,13 +4,13 @@
 // 수업 중 계속 따라가려면 '실시간 질문' 화면(5초마다 따라 넘어감)으로.
 import Link from "next/link";
 import { useSession } from "@/stores/session";
-import { useMentiLive } from "@/lib/query/menti";
+import { isLiveActive, useMentiLive } from "@/lib/query/menti";
 import MentiAnswerForm from "@/components/menti/MentiAnswerForm";
 
 export default function LiveQuestionCard() {
   const { studentId } = useSession();
   const { data: live } = useMentiLive(false);
-  if (studentId == null || !live?.run || !live.q || !live.open) return null;
+  if (studentId == null || !live || !isLiveActive(live)) return null;
   return (
     <section className="rise rounded-card border-2 border-ink-900 bg-white p-5">
       <div className="mb-3 flex items-center justify-between gap-2">

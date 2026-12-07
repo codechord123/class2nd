@@ -10,6 +10,10 @@ import {
   OPTION_MAX,
   newId,
   useMentiAnswers,
+  isLiveActive,
+  answersChangedAt,
+  touchAnswers,
+  ANSWER_IDLE_MS,
   useMentiDeckActions,
   useMentiDecks,
   useMentiLive,
@@ -355,7 +359,11 @@ function Presenter({
   const run = live?.run ?? null;
   const q = live?.q;
   const visible = useVisible();
-  const { data: answers = {} } = useMentiAnswers(run, visible ? POLL_MS : false);
+  const now = useNow(15_000); // '새 답 없음·30분 지남' 판정을 다시 그리기 위한 시계 (읽기 아님)
+  // 🛑 읽기 예산 (2026-12 실사례: 무료 한도 초과) — 답 받는 중이고, 탭이 보이고, 30분 안이고, 새 답이 2분 안에 있었을 때만
+  const active = isLiveActive(live, now);
+  const { data: answers = {}, refetch } = useMentiAnswers(run, visible && active ? POLL_MS : false);
+  const idle = active && !!run && now - answersChangedAt(run) >= ANSWER_IDLE_MS;
   const hidden = decksDoc?.hidden[run ?? ""] ?? [];
   const idx = live?.idx ?? 0;
   const total = deck?.qs.length ?? 1;
@@ -435,6 +443,23 @@ function Presenter({
       <p className="mt-2 text-center text-[14px] font-bold text-ink-500">
         <span className="text-ink-900">{people}</span> / {roster}명 답함 · 학생: 오늘 화면 또는 생활 › 실시간 질문
       </p>
+      {live.open && (!active || idle) && (
+        <p className="mx-auto mt-2 flex flex-wrap items-center justify-center gap-2 rounded-full bg-warn-weak px-4 py-1.5 text-[12.5px] font-bold text-warn">
+          {!active
+            ? "띄운 지 30분이 지나 학생 화면에서 내려갔어요 (읽기 절약)"
+            : "2분 동안 새 답이 없어 자동 새로고침을 멈췄어요 (읽기 절약)"}
+          <button
+            onClick={() => {
+              if (!active) void setLive({ ...live });
+              touchAnswers(run);
+              void refetch();
+            }}
+            className="press rounded-full bg-white px-3 py-0.5 text-warn ring-1 ring-warn/30"
+          >
+            {!active ? "다시 띄우기" : "↻ 다시 새로고침"}
+          </button>
+        </p>
+      )}
 
       <div className="relative mt-3 min-h-[320px] flex-1">
         <MentiBoard
@@ -491,6 +516,16 @@ function Presenter({
       )}
     </div>
   );
+}
+
+/** n ms마다 바뀌는 '지금' — 판정만 다시 그린다 (DB 읽기 없음) */
+function useNow(ms: number) {
+  const [t, setT] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setT(Date.now()), ms);
+    return () => clearInterval(id);
+  }, [ms]);
+  return t;
 }
 
 /** 탭이 보일 때만 결과를 다시 읽는다 (읽기 예산) */

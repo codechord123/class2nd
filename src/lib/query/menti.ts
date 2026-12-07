@@ -120,6 +120,14 @@ export function useMentiDeckActions() {
 // ───────────────────────── 지금 띄운 질문 ─────────────────────────
 const LIVE_KEY = ["mentiLive"];
 
+// 🛑 끝내기를 잊어도 계속 읽지 않게 (2026-12 실사례: 무료 읽기 한도 초과 — 발표 화면·학생 화면을 켜 둔 채로 두면
+//    몇 초마다 끝없이 읽었다). 선생님이 마지막으로 띄우거나 바꾼 지 30분이 지나면 '끝난 것'으로 본다.
+export const LIVE_TTL_MS = 30 * 60 * 1000;
+/** 선생님 발표 화면: 새 답이 이만큼 없으면 자동 새로고침을 멈춘다 */
+export const ANSWER_IDLE_MS = 2 * 60 * 1000;
+export const isLiveActive = (l: MentiLive | undefined, now = Date.now()) =>
+  !!(l?.run && l.q && l.open && (l.at ?? 0) + LIVE_TTL_MS > now);
+
 /** poll = 몇 ms마다 다시 읽을지 (실시간 질문 화면에서만 — 다른 화면은 창 복귀 때만) */
 export function useMentiLive(poll: number | false = false) {
   return useQuery({
@@ -153,6 +161,14 @@ export function useSetLive() {
 
 // ───────────────────────── 답 ─────────────────────────
 /** 선생님: 그 회차의 답 (정식 자리 + 예비 자리를 합쳐 사람마다 최신 것) */
+const lastChange = new Map<string, { sig: string; at: number }>();
+/** 이 회차의 답이 마지막으로 바뀐 시각 (발표 화면의 '새 답 없음 → 새로고침 멈춤' 판정) */
+export const answersChangedAt = (run: string) => lastChange.get(run)?.at ?? Date.now();
+export const touchAnswers = (run: string) => {
+  const e = lastChange.get(run);
+  lastChange.set(run, { sig: e?.sig ?? "", at: Date.now() });
+};
+
 export function useMentiAnswers(run: string | null | undefined, poll: number | false) {
   return useQuery({
     queryKey: ["mentiAnswers", run],
@@ -171,9 +187,15 @@ export function useMentiAnswers(run: string | null | undefined, poll: number | f
       const b = (a === null ? await read(ansFallbackRef(run!)) : null) ?? {};
       const out: MentiAnswers = { ...(a ?? {}) };
       for (const [k, x] of Object.entries(b)) if (!out[k] || out[k].t < x.t) out[k] = x;
+      const sig = Object.entries(out)
+        .map(([k, x]) => `${k}:${x.t}`)
+        .sort()
+        .join(",");
+      if (lastChange.get(run!)?.sig !== sig) lastChange.set(run!, { sig, at: Date.now() });
       return out;
     },
-    refetchInterval: poll || false,
+    // 새 답이 2분 동안 없으면 저절로 멈춘다 (화면의 '다시 새로고침'으로 재개)
+    refetchInterval: () => (poll && Date.now() - answersChangedAt(run!) < ANSWER_IDLE_MS ? poll : false),
     staleTime: 0,
     placeholderData: (prev) => prev,
   });

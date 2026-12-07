@@ -5,7 +5,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/stores/session";
-import { useMentiLive } from "@/lib/query/menti";
+import { isLiveActive, useMentiLive } from "@/lib/query/menti";
 import Card from "@/components/ui/Card";
 import EmptyState from "@/components/ui/EmptyState";
 import MentiAnswerForm from "@/components/menti/MentiAnswerForm";
@@ -16,18 +16,18 @@ export default function LivePage() {
   useEffect(() => {
     if (role === "teacher") router.replace("/tools/menti");
   }, [role, router]);
-  // 읽기 예산 (2026-12 무료 한도 초과 뒤): 25명 × 5초 = 분당 300읽기라 줄였다 —
-  // 질문이 열려 있을 땐 8초, 질문이 없거나 닫혀 있을 땐 30초. 보낼 때는 서버를 다시 확인하므로 늦게 따라와도 안전.
+  // 읽기 예산 (2026-12 무료 한도 초과 뒤): 25명 × 5초 = 분당 300읽기였다 —
+  // 질문이 열려 있을 땐 8초, 없거나 닫혔거나 30분 넘게 그대로면(끝내기를 잊음) 1분. 보낼 땐 서버를 다시 확인한다.
   const { data: liveNow } = useMentiLive(false);
-  const active = !!(liveNow?.run && liveNow.open);
-  const { data: live, isLoading } = useMentiLive(role === "student" ? (active ? 8000 : 30000) : false);
+  const active = isLiveActive(liveNow);
+  const { data: live, isLoading } = useMentiLive(role === "student" ? (active ? 8000 : 60000) : false);
   if (role !== "student" || studentId == null) return null;
   return (
     <div className="mx-auto max-w-xl">
       <Card>
         {isLoading ? (
           <p className="py-10 text-center text-[14px] text-ink-400">불러오는 중…</p>
-        ) : live?.run && live.q ? (
+        ) : live && isLiveActive(live) ? (
           <MentiAnswerForm live={live} sid={studentId} />
         ) : (
           <EmptyState emoji="💬" title="지금 열린 질문이 없어요" desc="선생님이 질문을 띄우면 여기에 바로 나와요." />
