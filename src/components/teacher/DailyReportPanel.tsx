@@ -238,6 +238,7 @@ export default function DailyReportPanel({
           if ((r.comp ?? 0) > 0) bs.push(`<span class="bc praise">💌 칭찬하기 +${r.comp}</span>`);
           if (praisedSet.has(id)) bs.push(`<span class="bc praise">💌 칭찬 받음</span>`);
           if ((r.bonus ?? 0) > 0) bs.push(`<span class="bc best">🎁 선생님 +${r.bonus}</span>`);
+          if ((r.cmt ?? 0) > 0) bs.push(`<span class="bc praise">💬 감상문 댓글 +${r.cmt}</span>`);
           return bs.join("");
         };
         // 반 전체 하이라이트 — 오늘의 모둠 + 오늘의 MVP
@@ -642,6 +643,11 @@ export default function DailyReportPanel({
                           <b className="tnum ml-0.5 text-ink-700">
                             {(today?.[id] as { total?: number } | undefined)?.total ?? 0}
                           </b>
+                          {((today?.[id] as { cmt?: number } | undefined)?.cmt ?? 0) > 0 && (
+                            <span className="ml-0.5 text-[10px] font-bold text-success" title="감상문 댓글 점수 (개인 점수 전용)">
+                              💬+{(today?.[id] as { cmt?: number }).cmt}
+                            </span>
+                          )}
                         </span>
                       ))}
                     </p>
