@@ -6,7 +6,7 @@
 // 이미 캐시되는 문서만 재사용 (추가 읽기 0).
 import { useSession } from "@/stores/session";
 import { useSettings } from "@/lib/query/settings";
-import { useReadingStats, useMyTodayReadCount } from "@/lib/query/reading";
+import { useReadingStats, useMyTodayReadCount, todayCommentPoints } from "@/lib/query/reading";
 import { useBalances, useMyRequests } from "@/lib/query/wallet";
 import { useMyAppeals } from "@/lib/query/appeals";
 import { useWeekRequests, useDayRequests, nextSchoolDay, dayLabel } from "@/lib/query/seatChange";
@@ -223,6 +223,14 @@ export default function MyStatus({ variant = "home" }: { variant?: "home" | "asi
 
   // 오늘 할 일 — Team 탭과 같은 판정 (내 평가 문서 하나, 캐시 공유라 추가 읽기 0)
   const evalRec = (myEval ?? {}) as Record<string, unknown>;
+  // 💬 오늘 댓글 점수 — 집계 전엔 누적 점수에 안 보여 "점수가 안 올라가요"로 오해했다 (2026-12). DB 읽기 추가 없음:
+  //    이 기기 기록 + 이미 읽은 내 평가 문서(_cmt) 중 큰 값 − 오늘 집계에 이미 들어간 몫
+  const cmtDone = Math.max(todayCommentPoints(), Array.isArray(evalRec._cmt) ? new Set(evalRec._cmt as string[]).size : 0);
+  const cmtCounted =
+    studentId != null
+      ? ((todayScores as Record<string, { cmt?: number } | undefined> | null | undefined)?.[String(studentId)]?.cmt ?? 0)
+      : 0;
+  const cmtPending = Math.max(0, cmtDone - cmtCounted);
   const targets = myGroup
     ? [myGroup.chair, ...myGroup.members.map((m) => m.studentId)].filter((id) => id !== studentId)
     : [];
@@ -353,6 +361,11 @@ export default function MyStatus({ variant = "home" }: { variant?: "home" | "asi
               <dt className="text-ink-500">누적 점수</dt>
               <dd className="text-[17px] font-bold tabular-nums text-ink-900">{typeof myScore === "number" ? myScore : 0}</dd>
             </div>
+            {cmtPending > 0 && (
+              <p className="-mt-1 text-right text-[12px] font-bold text-success">
+                💬 오늘 댓글 +{cmtPending}점 · 선생님 집계 뒤 더해져요
+              </p>
+            )}
             <div className="flex items-baseline justify-between">
               <dt className="text-ink-500">실버</dt>
               <dd className="font-bold tabular-nums text-ink-900">

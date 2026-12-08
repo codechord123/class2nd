@@ -20,12 +20,15 @@ import {
   useDeleteReport,
   useDeleteDraft,
   useAddReportComment,
+  recordCommentPoint,
+  CommentPointError,
   useDeleteReportComment,
   reportSuspicion,
   BOOK_TAGS,
   type ReportForm,
   type ReadingReport2,
 } from "@/lib/query/reading";
+import { withReauth } from "@/components/ReauthDialog";
 import ReadingAlert from "@/components/reading/ReadingAlert";
 import RankCarousel from "@/components/reading/RankCarousel";
 import TurtleMarathon from "@/components/reading/TurtleMarathon";
@@ -84,7 +87,18 @@ function ReportBody({
           setText("");
           if (scored) toast("💬 댓글 고마워요! 감상문 댓글 +1점 (오늘 집계에 들어가요)", "success");
         },
-        (err: Error) => toast(err.message, "error")
+        (err: Error) => {
+          if (!(err instanceof CommentPointError) || typeof studentId !== "number") {
+            toast(err.message, "error");
+            return;
+          }
+          // 댓글은 올라갔고 점수 기록만 막힘 → 비밀번호 한 번 확인 후 다시 (기기 연결이 풀린 경우)
+          setText("");
+          void withReauth(() => recordCommentPoint(studentId, err.reportId)).then(
+            () => toast("💬 댓글 +1점 기록 완료 (오늘 집계에 들어가요)", "success"),
+            () => toast("댓글은 올라갔지만 점수 기록에 실패했어요. 선생님께 알려 주세요.", "error")
+          );
+        }
       )
       .finally(() => {
         sendingRef.current = false;

@@ -258,14 +258,44 @@ export function useAddReportComment(author: number | "teacher" | null) {
       done = JSON.parse(localStorage.getItem(key) ?? "[]");
     } catch {}
     const first = !done.includes(report.id);
+    // 점수 기록 실패를 조용히 삼키지 않는다 (2026-12 실사례: "댓글 달았는데 점수가 안 올라가요" —
+    // 기기 연결이 풀리면 permission-denied로 점수만 빠졌다). 호출부가 withReauth로 다시 시도한다.
     try {
-      await setDoc(doc(db(), "evaluations", today, "entries", String(author)), { _cmt: arrayUnion(report.id) }, { merge: true });
-      localStorage.setItem(key, JSON.stringify([...new Set([...done, report.id])]));
+      await recordCommentPoint(author, report.id);
     } catch {
-      return false; // 댓글은 등록됐고 점수 기록만 실패 — 조용히 (다음 댓글 때 다시)
+      throw new CommentPointError(report.id);
     }
     return first;
   };
+}
+
+/** 💬 댓글 점수 재료 기록 — 내 평가 문서 _cmt에 감상문 id (arrayUnion이라 여러 번 불러도 1점) */
+export async function recordCommentPoint(author: number, reportId: string) {
+  const today = todayKST();
+  const { arrayUnion } = await import("firebase/firestore");
+  await setDoc(doc(db(), "evaluations", today, "entries", String(author)), { _cmt: arrayUnion(reportId) }, { merge: true });
+  try {
+    const key = `class2nd-cmt-${today}`;
+    const done = JSON.parse(localStorage.getItem(key) ?? "[]") as string[];
+    localStorage.setItem(key, JSON.stringify([...new Set([...done, reportId])]));
+  } catch {}
+}
+
+/** 오늘 이 기기에서 점수가 된 댓글 수 (집계 전 '대기 중' 표시용 — DB 읽기 없음) */
+export function todayCommentPoints(): number {
+  try {
+    const v = JSON.parse(localStorage.getItem(`class2nd-cmt-${todayKST()}`) ?? "[]");
+    return Array.isArray(v) ? v.length : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** 댓글은 이미 등록됐고 점수 기록만 실패했을 때 */
+export class CommentPointError extends Error {
+  constructor(public reportId: string) {
+    super("댓글은 등록됐지만 점수 기록에 실패했어요.");
+  }
 }
 
 export function useDeleteReportComment() {
