@@ -118,6 +118,8 @@ export default function ModelStudentPanel() {
   const [saved, setSaved] = useState<Saved>(loadSaved);
   const [grades, setGrades] = useState<GradeSheet[] | null>(null);
   const [gradeErr, setGradeErr] = useState("");
+  // 성적에 넣을 시트 — 기본은 '수학'이 들어간 시트만 (사용자 2026-12 "수학 점수로만")
+  const [useSheets, setUseSheets] = useState<Set<string>>(new Set());
   const [show, setShow] = useState(false);
   const { data: rep, isFetching } = useRangeReport(from, to, show);
   const { data: stats } = useReadingStats();
@@ -170,9 +172,10 @@ export default function ModelStudentPanel() {
     // 성적: 시트(과목)마다 평균 → 과목 평균들의 평균 → 반 안 백분위
     let gradePct: Map<number, number> | null = null;
     const gradeAvg = new Map<number, number>();
-    if (grades?.length) {
+    const usedGrades = (grades ?? []).filter((g) => useSheets.has(g.name));
+    if (usedGrades.length) {
       for (const s of active) {
-        const vals = grades.map((g) => g.avg.get(s.id)).filter((v): v is number => v != null);
+        const vals = usedGrades.map((g) => g.avg.get(s.id)).filter((v): v is number => v != null);
         if (vals.length) gradeAvg.set(s.id, vals.reduce((a, b) => a + b, 0) / vals.length);
       }
       gradePct = percentile(gradeAvg);
@@ -185,12 +188,13 @@ export default function ModelStudentPanel() {
       return { s, cls, gp, ga: gradeAvg.get(s.id), final };
     });
     rows.sort((a, b) => b.final - a.final);
-    return { rows, raw, pct };
-  }, [rep, stats, grades, saved, active]);
+    const gradeNames = usedGrades.map((g) => g.name).join("·");
+    return { rows, raw, pct, hasGrade: usedGrades.length > 0, gradeNames };
+  }, [rep, stats, grades, useSheets, saved, active]);
 
   const print = () => {
     if (!result) return;
-    const head = ["순위", "이름", "최종", "학급", ...(grades ? ["성적"] : []), ...METRICS.filter((m) => saved.w[m.key] > 0).map((m) => m.label.replace(/^\S+\s/, ""))];
+    const head = ["순위", "이름", "최종", "학급", ...(result.hasGrade ? ["성적"] : []), ...METRICS.filter((m) => saved.w[m.key] > 0).map((m) => m.label.replace(/^\S+\s/, ""))];
     const body = result.rows
       .map((r, i) => {
         const cells = [
@@ -198,7 +202,7 @@ export default function ModelStudentPanel() {
           r.s.name,
           r.final.toFixed(1),
           r.cls.toFixed(1),
-          ...(grades ? [r.ga != null ? r.ga.toFixed(1) : "-"] : []),
+          ...(result.hasGrade ? [r.ga != null ? r.ga.toFixed(1) : "-"] : []),
           ...METRICS.filter((m) => saved.w[m.key] > 0).map((m) => String(result.raw[m.key].get(r.s.id) ?? 0)),
         ];
         return `<tr${i < saved.pick ? ' style="background:#f3eee6;font-weight:700"' : ""}>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>`;
@@ -207,7 +211,7 @@ export default function ModelStudentPanel() {
     const weights = METRICS.filter((m) => saved.w[m.key] > 0).map((m) => `${m.label.replace(/^\S+\s/, "")} ×${saved.w[m.key]}`).join(" · ");
     openPrintWindow(
       `모범어린이 선정 자료 (${from} ~ ${to})`,
-      `<h1>모범어린이 선정 자료</h1><p>기간 ${from} ~ ${to} · 상위 ${saved.pick}명 강조 · 학급 ${saved.classPct}% : 성적 ${grades ? 100 - saved.classPct : 0}%</p>
+      `<h1>모범어린이 선정 자료</h1><p>기간 ${from} ~ ${to} · 상위 ${saved.pick}명 강조 · 학급 ${saved.classPct}% : 성적(${result.gradeNames || "없음"}) ${result.hasGrade ? 100 - saved.classPct : 0}%</p>
        <p style="font-size:11px">항목마다 반 안의 순위(0~100)로 바꿔 가중 평균 — 가중치: ${weights}</p>
        <table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>`
     );
@@ -249,16 +253,46 @@ export default function ModelStudentPanel() {
             if (!f) return;
             setGradeErr("");
             readGrades(f).then(
-              (g) => (g.length ? setGrades(g) : setGradeErr("성적 칸을 찾지 못했어요. 첫 줄에 평가 이름이 있는지 확인해 주세요.")),
+              (g) => {
+                if (!g.length) return setGradeErr("성적 칸을 찾지 못했어요. 첫 줄에 평가 이름이 있는지 확인해 주세요.");
+                setGrades(g);
+                const math = g.filter((x) => x.name.includes("수학")).map((x) => x.name);
+                setUseSheets(new Set(math.length ? math : g.map((x) => x.name)));
+              },
               () => setGradeErr("엑셀을 읽지 못했어요 (.xlsx 파일인지 확인해 주세요).")
             );
           }}
         />
         {gradeErr && <p className="mt-1 text-[12px] font-bold text-danger">{gradeErr}</p>}
         {grades && (
-          <p className="mt-1 text-[12px] text-success">
-            ✓ 읽은 시트: {grades.map((g) => `${g.name}(평가 ${g.tests}개·${g.avg.size}명)`).join(", ")}
-          </p>
+          <div className="mt-2">
+            <p className="text-[12px] font-bold text-ink-700">성적에 넣을 시트 (기본: 수학만)</p>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {grades.map((g) => {
+                const on = useSheets.has(g.name);
+                return (
+                  <button
+                    key={g.name}
+                    onClick={() =>
+                      setUseSheets((prev) => {
+                        const n = new Set(prev);
+                        if (on) n.delete(g.name);
+                        else n.add(g.name);
+                        return n;
+                      })
+                    }
+                    aria-pressed={on}
+                    className={`press rounded-full px-3 py-1 text-[12px] font-bold ${
+                      on ? "bg-ink-900 text-white" : "bg-white text-ink-500 ring-1 ring-ink-200"
+                    }`}
+                  >
+                    {on ? "✓ " : ""}
+                    {g.name} · 평가 {g.tests}개
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         )}
       </div>
 
@@ -346,7 +380,7 @@ export default function ModelStudentPanel() {
                       <th className="pr-2">이름</th>
                       <th className="pr-2 text-right">최종</th>
                       <th className="pr-2 text-right">학급</th>
-                      {grades && <th className="pr-2 text-right">성적 평균</th>}
+                      {result.hasGrade && <th className="pr-2 text-right">성적 평균</th>}
                       {METRICS.filter((m) => saved.w[m.key] > 0).map((m) => (
                         <th key={m.key} className="whitespace-nowrap px-1 text-right" title={m.desc}>
                           {m.label.split(" ")[0]}
@@ -363,7 +397,7 @@ export default function ModelStudentPanel() {
                         </td>
                         <td className="pr-2 text-right tabular-nums text-ink-900">{r.final.toFixed(1)}</td>
                         <td className="pr-2 text-right tabular-nums">{r.cls.toFixed(1)}</td>
-                        {grades && <td className="pr-2 text-right tabular-nums">{r.ga != null ? r.ga.toFixed(1) : "-"}</td>}
+                        {result.hasGrade && <td className="pr-2 text-right tabular-nums">{r.ga != null ? r.ga.toFixed(1) : "-"}</td>}
                         {METRICS.filter((m) => saved.w[m.key] > 0).map((m) => (
                           <td
                             key={m.key}
@@ -380,7 +414,7 @@ export default function ModelStudentPanel() {
               </div>
               <p className="mt-2 text-[11px] text-ink-400">
                 항목 칸의 숫자는 실제 횟수·점수예요(마우스를 올리면 반 안 순위 점수). 최종 = 학급 {saved.classPct}% + 성적{" "}
-                {grades ? 100 - saved.classPct : 0}%{grades ? "" : " (성적 파일을 올리면 반영)"}.
+                {result.hasGrade ? 100 - saved.classPct : 0}%{result.hasGrade ? ` (${result.gradeNames})` : " (성적 파일을 올리고 시트를 고르면 반영)"}.
               </p>
             </>
           )}
