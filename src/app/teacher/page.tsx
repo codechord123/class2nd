@@ -48,6 +48,7 @@ import BulkRecalcPanel from "@/components/teacher/BulkRecalcPanel";
 import { SkeletonPage } from "@/components/ui/Skeleton";
 import Card from "@/components/ui/Card";
 import SegmentedControl from "@/components/ui/SegmentedControl";
+import ModelStudentPanel from "@/components/teacher/ModelStudentPanel";
 import SideSections from "@/components/ui/SideSections";
 import Button from "@/components/ui/Button";
 import NumberStepper from "@/components/ui/NumberStepper";
@@ -105,7 +106,7 @@ function TeacherPage() {
   );
   const [adjSec, setAdjSec] = useState<"appeal" | "bonus" | "reading" | "money" | "settle">("appeal");
   const [logView, setLogView] = useState<"log" | "mood">(() => (hash0 === "#panel-mood" ? "mood" : "log"));
-  const [sView, setSView] = useState<"board" | "report" | "adjust" | "check">(() =>
+  const [sView, setSView] = useState<"board" | "report" | "adjust" | "check" | "award">(() =>
     typeof window !== "undefined" && /panel-(appeal|hidden)/.test(window.location.hash) ? "adjust" : "board"
   );
   const [date, setDate] = useState(todayKST());
@@ -421,11 +422,13 @@ function TeacherPage() {
             { key: "report", label: "리포트" },
             { key: "adjust", label: "점수 보정" },
             { key: "check", label: "점검·재계산" },
+            { key: "award", label: "모범어린이" },
           ]}
           active={sView}
           onChange={setSView}
         />
         {sView === "board" && <ClassDashboard view="status" />}
+        {sView === "award" && <ModelStudentPanel />}
         {sView === "report" && <DailyReportPanel date={date} onDateChange={setDate} />}
         {sView === "adjust" && (
           <SideSections
