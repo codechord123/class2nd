@@ -7,12 +7,15 @@
 // · 성적은 선생님이 올린 엑셀을 이 브라우저에서만 읽는다 — DB에 올리지 않는다(쓰기 0, 성적이 서버에 남지 않음).
 // · Firebase: 볼 때 기간 일일 점수 문서(학기 약 80~115개)를 한 번 읽는다(5분 캐시), 가중치는 이 기기에 저장(쓰기 0).
 import { useMemo, useState } from "react";
-import { useRangeReport } from "@/lib/query/evaluation";
+import { useCumulativeScores, useRangeReport } from "@/lib/query/evaluation";
+import { useEventBoost } from "@/lib/query/classMeta";
+import { eventMultipliers } from "@/lib/eventBoost";
 import { useReadingStats } from "@/lib/query/reading";
 import { students } from "@/lib/roster";
 import { todayKST } from "@/lib/date";
 import { SEMESTER_START } from "@/lib/schedule";
 import { openPrintWindow } from "@/lib/exportDoc";
+import SegmentedControl from "@/components/ui/SegmentedControl";
 
 type MetricKey =
   | "fair" | "recv" | "peer" | "mvp" | "boss" | "allDone" | "give" | "groupRank"
@@ -41,7 +44,9 @@ const DEFAULT_W: Record<MetricKey, number> = {
 };
 const LS = "class2nd-model-student";
 
+type Mode = "score" | "weights";
 interface Saved {
+  mode: Mode; // score = 지금 누적 점수에서 이벤트 몫만 뺀 점수(사용자 2026-12 기본) / weights = 항목별 가중
   w: Record<MetricKey, number>;
   classPct: number; // 학급 점수 비율 (나머지는 성적)
   pick: number;
@@ -49,9 +54,9 @@ interface Saved {
 function loadSaved(): Saved {
   try {
     const v = JSON.parse(localStorage.getItem(LS) ?? "null") as Partial<Saved> | null;
-    return { w: { ...DEFAULT_W, ...(v?.w ?? {}) }, classPct: v?.classPct ?? 70, pick: v?.pick ?? 8 };
+    return { mode: v?.mode ?? "score", w: { ...DEFAULT_W, ...(v?.w ?? {}) }, classPct: v?.classPct ?? 70, pick: v?.pick ?? 8 };
   } catch {
-    return { w: { ...DEFAULT_W }, classPct: 70, pick: 8 };
+    return { mode: "score", w: { ...DEFAULT_W }, classPct: 70, pick: 8 };
   }
 }
 
@@ -121,7 +126,16 @@ export default function ModelStudentPanel() {
   // 성적에 넣을 시트 — 기본은 '수학'이 들어간 시트만 (사용자 2026-12 "수학 점수로만")
   const [useSheets, setUseSheets] = useState<Set<string>>(new Set());
   const [show, setShow] = useState(false);
-  const { data: rep, isFetching } = useRangeReport(from, to, show);
+  const { data: rep, isFetching } = useRangeReport(from, to, show && saved.mode === "weights");
+  // '이벤트 뺀 점수' — 누적 점수(_cumulative)에서 이벤트 기간에 배수로 더 붙은 몫만 뺀다.
+  //   이벤트 설정을 바꾸면 이전·새 기간이 재집계되므로(EventBoostPanel) 데이터에 남은 배수는 '지금 이벤트 설정'뿐이다.
+  //   읽기: 누적 1 + 이벤트 기간의 일일 점수 문서만(보통 1~2주 = 5~14건).
+  const { data: cum } = useCumulativeScores();
+  const { data: ev } = useEventBoost();
+  const today = todayKST();
+  const evOn = !!(ev?.active && ev.from && ev.to && ev.from <= today);
+  const evTo = ev?.to && ev.to < today ? ev.to : today;
+  const { data: evRep, isFetching: evFetching } = useRangeReport(ev?.from ?? "", evTo, show && saved.mode === "score" && evOn);
   const { data: stats } = useReadingStats();
 
   const save = (s: Saved) => {
@@ -134,24 +148,48 @@ export default function ModelStudentPanel() {
   const active = useMemo(() => students.filter((s) => !s.inactive), []);
 
   const result = useMemo(() => {
-    if (!rep) return null;
+    const scoreMode = saved.mode === "score";
+    if (scoreMode ? !cum || (evOn && !evRep) : !rep) return null;
+    // 이벤트 뺀 점수
+    const scoreInfo = new Map<number, { now: number; extra: number; free: number }>();
+    if (scoreMode) {
+      const extra = new Map<number, number>();
+      if (evOn && evRep && ev)
+        for (const [date, bySid] of Object.entries(evRep.boostable)) {
+          const m = eventMultipliers(ev, date);
+          for (const [sid, cats] of Object.entries(bySid)) {
+            let x = 0;
+            for (const [c, v] of Object.entries(cats)) {
+              const k = m[c as keyof typeof m] ?? 1;
+              if (k > 0 && k !== 1) x += v - v / k; // 배수로 더 붙은 몫
+            }
+            if (x) extra.set(Number(sid), (extra.get(Number(sid)) ?? 0) + x);
+          }
+        }
+      for (const s of active) {
+        const now = Number((cum as Record<string, unknown>)[String(s.id)]) || 0;
+        const ex = Math.round((extra.get(s.id) ?? 0) * 10) / 10;
+        scoreInfo.set(s.id, { now, extra: ex, free: Math.round((now - ex) * 10) / 10 });
+      }
+    }
+    const freePct = percentile(new Map([...scoreInfo].map(([id, v]) => [id, v.free])));
     // 2학기 권수 — 주차 1 이상만 (방학 0주차 제외), 이벤트 배수와 무관한 '권수'
     const books = new Map<number, number>();
     for (const [wk, m] of Object.entries(stats?.byWeek ?? {}))
       if (Number(wk) >= 1) for (const [sid, n] of Object.entries(m)) books.set(Number(sid), (books.get(Number(sid)) ?? 0) + n);
 
     const raw: Record<MetricKey, Map<number, number>> = Object.fromEntries(METRICS.map((m) => [m.key, new Map()])) as never;
-    for (const s of active) {
+    for (const s of rep ? active : []) {
       const k = String(s.id);
-      const sum = rep.sumByCat[k] ?? {};
-      const cnt = rep.dayCount[k] ?? {};
+      const sum = rep!.sumByCat[k] ?? {};
+      const cnt = rep!.dayCount[k] ?? {};
       raw.fair.set(s.id, cnt.fair ?? 0);
-      raw.recv.set(s.id, rep.receivedCount[k] ?? 0);
+      raw.recv.set(s.id, rep!.receivedCount[k] ?? 0);
       raw.peer.set(s.id, sum.peer ?? 0);
-      raw.mvp.set(s.id, rep.mvpCount[k] ?? 0);
+      raw.mvp.set(s.id, rep!.mvpCount[k] ?? 0);
       raw.boss.set(s.id, sum.boss ?? 0);
       raw.allDone.set(s.id, cnt.allDone ?? 0);
-      raw.give.set(s.id, rep.givenCount[k] ?? 0);
+      raw.give.set(s.id, rep!.givenCount[k] ?? 0);
       raw.groupRank.set(s.id, sum.groupRank ?? 0);
       raw.mission.set(s.id, cnt.mission ?? 0);
       raw.best.set(s.id, cnt.best ?? 0);
@@ -182,19 +220,22 @@ export default function ModelStudentPanel() {
     }
     const cw = saved.classPct / 100;
     const rows = active.map((s) => {
-      const cls = METRICS.reduce((a, m) => a + Math.max(0, saved.w[m.key]) * (pct[m.key].get(s.id) ?? 0), 0) / wSum;
+      const cls = scoreMode
+        ? (freePct.get(s.id) ?? 0)
+        : METRICS.reduce((a, m) => a + Math.max(0, saved.w[m.key]) * (pct[m.key].get(s.id) ?? 0), 0) / wSum;
       const gp = gradePct?.get(s.id);
       const final = gradePct ? (gp != null ? cw * cls + (1 - cw) * gp : cw * cls + (1 - cw) * 50) : cls;
-      return { s, cls, gp, ga: gradeAvg.get(s.id), final };
+      return { s, cls, gp, ga: gradeAvg.get(s.id), final, sc: scoreInfo.get(s.id) };
     });
     rows.sort((a, b) => b.final - a.final);
     const gradeNames = usedGrades.map((g) => g.name).join("·");
-    return { rows, raw, pct, hasGrade: usedGrades.length > 0, gradeNames };
-  }, [rep, stats, grades, useSheets, saved, active]);
+    return { rows, raw, pct, hasGrade: usedGrades.length > 0, gradeNames, scoreMode };
+  }, [rep, stats, grades, useSheets, saved, active, cum, ev, evOn, evRep]);
 
+  const metricCols = result?.scoreMode ? [] : METRICS.filter((m) => saved.w[m.key] > 0);
   const print = () => {
     if (!result) return;
-    const head = ["순위", "이름", "최종", "학급", ...(result.hasGrade ? ["성적"] : []), ...METRICS.filter((m) => saved.w[m.key] > 0).map((m) => m.label.replace(/^\S+\s/, ""))];
+    const head = ["순위", "이름", "최종", "학급", ...(result.hasGrade ? ["성적"] : []), ...(result.scoreMode ? ["지금 점수", "이벤트 몫", "이벤트 뺀 점수"] : []), ...metricCols.map((m) => m.label.replace(/^\S+\s/, ""))];
     const body = result.rows
       .map((r, i) => {
         const cells = [
@@ -203,7 +244,8 @@ export default function ModelStudentPanel() {
           r.final.toFixed(1),
           r.cls.toFixed(1),
           ...(result.hasGrade ? [r.ga != null ? r.ga.toFixed(1) : "-"] : []),
-          ...METRICS.filter((m) => saved.w[m.key] > 0).map((m) => String(result.raw[m.key].get(r.s.id) ?? 0)),
+          ...(result.scoreMode && r.sc ? [String(r.sc.now), String(r.sc.extra), String(r.sc.free)] : []),
+          ...metricCols.map((m) => String(result.raw[m.key].get(r.s.id) ?? 0)),
         ];
         return `<tr${i < saved.pick ? ' style="background:#f3eee6;font-weight:700"' : ""}>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>`;
       })
@@ -212,7 +254,7 @@ export default function ModelStudentPanel() {
     openPrintWindow(
       `모범어린이 선정 자료 (${from} ~ ${to})`,
       `<h1>모범어린이 선정 자료</h1><p>기간 ${from} ~ ${to} · 상위 ${saved.pick}명 강조 · 학급 ${saved.classPct}% : 성적(${result.gradeNames || "없음"}) ${result.hasGrade ? 100 - saved.classPct : 0}%</p>
-       <p style="font-size:11px">항목마다 반 안의 순위(0~100)로 바꿔 가중 평균 — 가중치: ${weights}</p>
+       <p style="font-size:11px">${result.scoreMode ? "학급 = 지금 누적 점수에서 이벤트 배수로 더 붙은 몫을 뺀 점수의 반 안 순위(0~100)" : `항목마다 반 안의 순위(0~100)로 바꿔 가중 평균 — 가중치: ${weights}`}</p>
        <table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>`
     );
   };
@@ -220,22 +262,46 @@ export default function ModelStudentPanel() {
   return (
     <section className="rounded-card border border-ink-200 bg-white p-5">
       <h2 className="text-[17px] font-bold text-ink-900">🏅 모범어린이 선정</h2>
-      <p className="mt-1 text-[13px] leading-relaxed text-ink-500">
-        항목마다 <b>반 안에서의 순위(0~100)</b>로 바꾼 뒤 가중치로 합쳐요 — 점수 폭이 큰 독서가 혼자 결과를 좌우하지 못해요.
-        독서·칭찬·MVP·페어플레이·미션은 <b>점수가 아니라 횟수</b>로 세서 이벤트 배수가 빠져요.
+      <div className="mt-3 max-w-md">
+        <SegmentedControl
+          tabs={[
+            { key: "score", label: "지금 점수 − 이벤트" },
+            { key: "weights", label: "항목별 가중치" },
+          ]}
+          active={saved.mode}
+          onChange={(m) => save({ ...saved, mode: m })}
+        />
+      </div>
+      <p className="mt-2 text-[13px] leading-relaxed text-ink-500">
+        {saved.mode === "score" ? (
+          <>
+            학급 점수 = <b>지금 누적 점수에서 이벤트 배수로 더 붙은 몫만 뺀 점수</b>
+            {evOn && ev ? ` (이벤트 ‘${ev.name || "이벤트"}’ ${ev.from} ~ ${ev.to})` : " (지금 켜진 이벤트가 없어 누적 점수 그대로)"}. 이것을 반 안
+            순위(0~100)로 바꿔 성적과 합쳐요.
+          </>
+        ) : (
+          <>
+            항목마다 <b>반 안에서의 순위(0~100)</b>로 바꾼 뒤 가중치로 합쳐요 — 점수 폭이 큰 독서가 혼자 결과를 좌우하지 못해요.
+            독서·칭찬·MVP·페어플레이·미션은 <b>점수가 아니라 횟수</b>로 세서 이벤트 배수가 빠져요.
+          </>
+        )}
       </p>
 
       <div className="mt-4 flex flex-wrap items-center gap-2 text-[13px]">
-        <span className="font-bold text-ink-600">기간</span>
-        <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="rounded-btn border border-ink-300 px-2 py-1.5" />
-        ~
-        <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="rounded-btn border border-ink-300 px-2 py-1.5" />
+        <span className={`font-bold text-ink-600 ${saved.mode === "score" ? "hidden" : ""}`}>기간</span>
+        {saved.mode === "weights" && (
+          <>
+            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="rounded-btn border border-ink-300 px-2 py-1.5" />
+            ~
+            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="rounded-btn border border-ink-300 px-2 py-1.5" />
+          </>
+        )}
         {!show && (
           <button onClick={() => setShow(true)} className="press h-9 rounded-full bg-brand px-4 font-bold text-white">
             학급 점수 불러오기
           </button>
         )}
-        {isFetching && <span className="text-ink-400">불러오는 중…</span>}
+        {(isFetching || evFetching) && <span className="text-ink-400">불러오는 중…</span>}
       </div>
 
       <div className="mt-4 rounded-card bg-ink-50 p-4">
@@ -324,7 +390,7 @@ export default function ModelStudentPanel() {
               />
             </label>
           </div>
-          <div className="rounded-card border border-ink-200 p-3">
+          <div className={`rounded-card border border-ink-200 p-3 ${saved.mode === "score" ? "hidden" : ""}`}>
             <div className="flex items-center justify-between">
               <p className="text-[13px] font-bold text-ink-800">항목별 가중치</p>
               <button onClick={() => save({ ...saved, w: { ...DEFAULT_W } })} className="text-[12px] font-bold text-ink-500 hover:text-ink-900">
@@ -358,7 +424,7 @@ export default function ModelStudentPanel() {
         <div className="min-w-0">
           {!show ? (
             <p className="rounded-card border border-dashed border-ink-300 p-8 text-center text-[13px] text-ink-500">
-              ‘학급 점수 불러오기’를 누르면 기간의 일일 점수를 한 번 읽어 계산해요.
+              ‘학급 점수 불러오기’를 누르면 점수를 한 번 읽어 계산해요.
             </p>
           ) : !result ? (
             <p className="p-8 text-center text-[13px] text-ink-400">계산 중…</p>
@@ -366,7 +432,7 @@ export default function ModelStudentPanel() {
             <>
               <div className="mb-2 flex items-center justify-between">
                 <p className="text-[13px] text-ink-500">
-                  {rep?.days ?? 0}일치 집계 · 상위 <b className="text-ink-900">{saved.pick}명</b> 강조
+                  {result.scoreMode ? "지금 누적 점수 기준" : `${rep?.days ?? 0}일치 집계`} · 상위 <b className="text-ink-900">{saved.pick}명</b> 강조
                 </p>
                 <button onClick={print} className="press h-9 rounded-full bg-ink-100 px-4 text-[13px] font-bold text-ink-800">
                   인쇄
@@ -381,7 +447,14 @@ export default function ModelStudentPanel() {
                       <th className="pr-2 text-right">최종</th>
                       <th className="pr-2 text-right">학급</th>
                       {result.hasGrade && <th className="pr-2 text-right">성적 평균</th>}
-                      {METRICS.filter((m) => saved.w[m.key] > 0).map((m) => (
+                      {result.scoreMode && (
+                        <>
+                          <th className="px-1 text-right">지금 점수</th>
+                          <th className="px-1 text-right">이벤트 몫</th>
+                          <th className="px-1 text-right">이벤트 뺀 점수</th>
+                        </>
+                      )}
+                      {metricCols.map((m) => (
                         <th key={m.key} className="whitespace-nowrap px-1 text-right" title={m.desc}>
                           {m.label.split(" ")[0]}
                         </th>
@@ -398,7 +471,14 @@ export default function ModelStudentPanel() {
                         <td className="pr-2 text-right tabular-nums text-ink-900">{r.final.toFixed(1)}</td>
                         <td className="pr-2 text-right tabular-nums">{r.cls.toFixed(1)}</td>
                         {result.hasGrade && <td className="pr-2 text-right tabular-nums">{r.ga != null ? r.ga.toFixed(1) : "-"}</td>}
-                        {METRICS.filter((m) => saved.w[m.key] > 0).map((m) => (
+                        {result.scoreMode && r.sc && (
+                          <>
+                            <td className="px-1 text-right tabular-nums font-normal text-ink-600">{r.sc.now}</td>
+                            <td className="px-1 text-right tabular-nums font-normal text-ink-400">{r.sc.extra ? `−${r.sc.extra}` : "0"}</td>
+                            <td className="px-1 text-right tabular-nums text-ink-900">{r.sc.free}</td>
+                          </>
+                        )}
+                        {metricCols.map((m) => (
                           <td
                             key={m.key}
                             className="px-1 text-right tabular-nums font-normal text-ink-600"
@@ -413,7 +493,7 @@ export default function ModelStudentPanel() {
                 </table>
               </div>
               <p className="mt-2 text-[11px] text-ink-400">
-                항목 칸의 숫자는 실제 횟수·점수예요(마우스를 올리면 반 안 순위 점수). 최종 = 학급 {saved.classPct}% + 성적{" "}
+                {result.scoreMode ? "학급 = 이벤트 뺀 점수의 반 안 순위(0~100)." : "항목 칸의 숫자는 실제 횟수·점수예요(마우스를 올리면 반 안 순위 점수)."} 최종 = 학급 {saved.classPct}% + 성적{" "}
                 {result.hasGrade ? 100 - saved.classPct : 0}%{result.hasGrade ? ` (${result.gradeNames})` : " (성적 파일을 올리고 시트를 고르면 반영)"}.
               </p>
             </>

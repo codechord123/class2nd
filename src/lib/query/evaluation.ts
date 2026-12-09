@@ -217,6 +217,8 @@ export interface RangeReport {
   sumByCat: Record<string, Record<string, number>>; // studentId → {peer,groupRank,...} 항목별 점수 합
   /** studentId → 항목별 '받은 날 수'(값이 0이 아닌 날) — 이벤트 배수와 무관한 횟수 (모범어린이 선정용) */
   dayCount: Record<string, Record<string, number>>;
+  /** 날짜 → studentId → 이벤트 배수가 붙는 항목(comp·mission·mvp·fair·read) 점수 — '이벤트 뺀 점수' 계산용 */
+  boostable: Record<string, Record<string, Record<string, number>>>;
   days: number;
 }
 export function useRangeReport(start: string, end: string, enabled: boolean) {
@@ -240,6 +242,8 @@ export function useRangeReport(start: string, end: string, enabled: boolean) {
       const reflections: RangeReport["reflections"] = [];
       const sumByCat: Record<string, Record<string, number>> = {};
       const dayCount: Record<string, Record<string, number>> = {};
+      const boostable: Record<string, Record<string, Record<string, number>>> = {};
+      const BOOSTABLE = ["comp", "mission", "mvp", "fair", "read"] as const;
       const CATS = ["peer", "groupRank", "bonus", "mission", "comp", "boss", "fair", "allDone", "mvp", "best", "read", "late", "cmt"] as const;
       let compliments = 0,
         suggestions = 0,
@@ -255,6 +259,10 @@ export function useRangeReport(start: string, end: string, enabled: boolean) {
           totals[key] = (totals[key] ?? 0) + row.total;
           const acc = (sumByCat[key] ??= {});
           const cnt = (dayCount[key] ??= {});
+          for (const c of BOOSTABLE) {
+            const v = (row as unknown as Record<string, number>)[c] ?? 0;
+            if (v) ((boostable[day.id] ??= {})[key] ??= {})[c] = v;
+          }
           for (const c of CATS) {
             const v = (row as unknown as Record<string, number>)[c] ?? 0;
             acc[c] = (acc[c] ?? 0) + v;
@@ -297,6 +305,7 @@ export function useRangeReport(start: string, end: string, enabled: boolean) {
         reflections,
         sumByCat,
         dayCount,
+        boostable,
         days,
       };
     },
