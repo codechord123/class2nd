@@ -48,15 +48,23 @@ type Mode = "score" | "weights";
 interface Saved {
   mode: Mode; // score = 지금 누적 점수에서 이벤트 몫만 뺀 점수(사용자 2026-12 기본) / weights = 항목별 가중
   w: Record<MetricKey, number>;
-  classPct: number; // 학급 점수 비율 (나머지는 성적)
+  classPct: number; // (옛 저장본) 학급 비율
+  /** 학급·추천·성적 비율 (합으로 나눠 씀) — 사용자 2026-12 "아이들이 직접 추천한 득표 + 학습 프로그램 점수" */
+  mix: { cls: number; vote: number; grade: number };
   pick: number;
 }
 function loadSaved(): Saved {
   try {
     const v = JSON.parse(localStorage.getItem(LS) ?? "null") as Partial<Saved> | null;
-    return { mode: v?.mode ?? "score", w: { ...DEFAULT_W, ...(v?.w ?? {}) }, classPct: v?.classPct ?? 70, pick: v?.pick ?? 8 };
+    return {
+      mode: v?.mode ?? "score",
+      w: { ...DEFAULT_W, ...(v?.w ?? {}) },
+      classPct: v?.classPct ?? 70,
+      mix: v?.mix ?? { cls: 50, vote: 50, grade: 0 },
+      pick: v?.pick ?? 8,
+    };
   } catch {
-    return { mode: "score", w: { ...DEFAULT_W }, classPct: 70, pick: 8 };
+    return { mode: "score", w: { ...DEFAULT_W }, classPct: 70, mix: { cls: 50, vote: 50, grade: 0 }, pick: 8 };
   }
 }
 
@@ -117,10 +125,46 @@ async function readGrades(file: File): Promise<GradeSheet[]> {
   return out;
 }
 
+/** 붙여 넣은 추천 결과에서 '이름 … 득표수'를 찾는다 (표·줄글 모두 — 줄마다 명단에 있는 이름 + 그 뒤 마지막 숫자) */
+function parseVotes(text: string): { votes: Map<number, number>; unknown: string[] } {
+  const votes = new Map<number, number>();
+  const unknown: string[] = [];
+  const byName = new Map(students.map((s) => [s.name.replace(/\s|\(전출\)/g, ""), s.id]));
+  for (const line of text.split(/\n/)) {
+    const t = line.trim();
+    if (!t) continue;
+    const hit = [...byName.keys()].filter((n) => t.includes(n)).sort((a, b) => b.length - a.length)[0];
+    if (!hit) {
+      if (/[가-힣]{2,4}/.test(t) && /\d/.test(t) && !/순위|총계|합계|이름/.test(t)) unknown.push(t);
+      continue;
+    }
+    const after = t.slice(t.indexOf(hit) + hit.length);
+    const n = after.match(/\d+/g);
+    if (n) votes.set(byName.get(hit)!, Number(n[n.length - 1]));
+  }
+  return { votes, unknown };
+}
+const VOTE_LS = "class2nd-model-votes";
+
 export default function ModelStudentPanel() {
   const [from, setFrom] = useState(SEMESTER_START);
   const [to, setTo] = useState(todayKST());
   const [saved, setSaved] = useState<Saved>(loadSaved);
+  // 🗳 학생 추천 득표 — 붙여 넣은 글을 이 기기에만 기억 (DB 저장 없음)
+  const [voteText, setVoteText0] = useState(() => {
+    try {
+      return localStorage.getItem(VOTE_LS) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const setVoteText = (v: string) => {
+    setVoteText0(v);
+    try {
+      localStorage.setItem(VOTE_LS, v);
+    } catch {}
+  };
+  const parsedVotes = useMemo(() => parseVotes(voteText), [voteText]);
   const [grades, setGrades] = useState<GradeSheet[] | null>(null);
   const [gradeErr, setGradeErr] = useState("");
   // 성적에 넣을 시트 — 기본은 '수학'이 들어간 시트만 (사용자 2026-12 "수학 점수로만")
@@ -218,24 +262,40 @@ export default function ModelStudentPanel() {
       }
       gradePct = percentile(gradeAvg);
     }
-    const cw = saved.classPct / 100;
+    // 추천 득표 → 반 안 백분위 (명단에 없으면 0표)
+    const hasVote = parsedVotes.votes.size > 0;
+    const voteRaw = new Map(active.map((s) => [s.id, parsedVotes.votes.get(s.id) ?? 0]));
+    const votePct = percentile(voteRaw);
+    // 비율 — 쓰지 않는 재료(득표 없음·성적 없음)는 0으로 빼고 나머지 합으로 나눈다
+    const mw = {
+      cls: Math.max(0, saved.mix.cls),
+      vote: hasVote ? Math.max(0, saved.mix.vote) : 0,
+      grade: gradePct ? Math.max(0, saved.mix.grade) : 0,
+    };
+    const mSum = mw.cls + mw.vote + mw.grade || 1;
     const rows = active.map((s) => {
       const cls = scoreMode
         ? (freePct.get(s.id) ?? 0)
         : METRICS.reduce((a, m) => a + Math.max(0, saved.w[m.key]) * (pct[m.key].get(s.id) ?? 0), 0) / wSum;
       const gp = gradePct?.get(s.id);
-      const final = gradePct ? (gp != null ? cw * cls + (1 - cw) * gp : cw * cls + (1 - cw) * 50) : cls;
-      return { s, cls, gp, ga: gradeAvg.get(s.id), final, sc: scoreInfo.get(s.id) };
+      const vp = votePct.get(s.id) ?? 0;
+      const final = (mw.cls * cls + mw.vote * vp + mw.grade * (gp ?? 50)) / mSum;
+      return { s, cls, gp, ga: gradeAvg.get(s.id), final, sc: scoreInfo.get(s.id), vote: voteRaw.get(s.id) ?? 0, vp };
     });
     rows.sort((a, b) => b.final - a.final);
     const gradeNames = usedGrades.map((g) => g.name).join("·");
-    return { rows, raw, pct, hasGrade: usedGrades.length > 0, gradeNames, scoreMode };
-  }, [rep, stats, grades, useSheets, saved, active, cum, ev, evOn, evRep]);
+    const mixLabel = [
+      `학급 ${Math.round((mw.cls / mSum) * 100)}%`,
+      ...(mw.vote ? [`추천 ${Math.round((mw.vote / mSum) * 100)}%`] : []),
+      ...(mw.grade ? [`성적(${gradeNames}) ${Math.round((mw.grade / mSum) * 100)}%`] : []),
+    ].join(" + ");
+    return { rows, raw, pct, hasGrade: usedGrades.length > 0 && mw.grade > 0, gradeNames, scoreMode, hasVote, mixLabel };
+  }, [rep, stats, grades, useSheets, saved, active, cum, ev, evOn, evRep, parsedVotes]);
 
   const metricCols = result?.scoreMode ? [] : METRICS.filter((m) => saved.w[m.key] > 0);
   const print = () => {
     if (!result) return;
-    const head = ["순위", "이름", "최종", "학급", ...(result.hasGrade ? ["성적"] : []), ...(result.scoreMode ? ["지금 점수", "이벤트 몫", "이벤트 뺀 점수"] : []), ...metricCols.map((m) => m.label.replace(/^\S+\s/, ""))];
+    const head = ["순위", "이름", "최종", "학급", ...(result.hasVote ? ["추천 득표"] : []), ...(result.hasGrade ? ["성적"] : []), ...(result.scoreMode ? ["지금 점수", "이벤트 몫", "이벤트 뺀 점수"] : []), ...metricCols.map((m) => m.label.replace(/^\S+\s/, ""))];
     const body = result.rows
       .map((r, i) => {
         const cells = [
@@ -243,6 +303,7 @@ export default function ModelStudentPanel() {
           r.s.name,
           r.final.toFixed(1),
           r.cls.toFixed(1),
+          ...(result.hasVote ? [String(r.vote)] : []),
           ...(result.hasGrade ? [r.ga != null ? r.ga.toFixed(1) : "-"] : []),
           ...(result.scoreMode && r.sc ? [String(r.sc.now), String(r.sc.extra), String(r.sc.free)] : []),
           ...metricCols.map((m) => String(result.raw[m.key].get(r.s.id) ?? 0)),
@@ -253,7 +314,7 @@ export default function ModelStudentPanel() {
     const weights = METRICS.filter((m) => saved.w[m.key] > 0).map((m) => `${m.label.replace(/^\S+\s/, "")} ×${saved.w[m.key]}`).join(" · ");
     openPrintWindow(
       `모범어린이 선정 자료 (${from} ~ ${to})`,
-      `<h1>모범어린이 선정 자료</h1><p>기간 ${from} ~ ${to} · 상위 ${saved.pick}명 강조 · 학급 ${saved.classPct}% : 성적(${result.gradeNames || "없음"}) ${result.hasGrade ? 100 - saved.classPct : 0}%</p>
+      `<h1>모범어린이 선정 자료</h1><p>기간 ${from} ~ ${to} · 상위 ${saved.pick}명 강조 · 최종 = ${result.mixLabel} (각각 반 안 순위 0~100)</p>
        <p style="font-size:11px">${result.scoreMode ? "학급 = 지금 누적 점수에서 이벤트 배수로 더 붙은 몫을 뺀 점수의 반 안 순위(0~100)" : `항목마다 반 안의 순위(0~100)로 바꿔 가중 평균 — 가중치: ${weights}`}</p>
        <table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>`
     );
@@ -302,6 +363,26 @@ export default function ModelStudentPanel() {
           </button>
         )}
         {(isFetching || evFetching) && <span className="text-ink-400">불러오는 중…</span>}
+      </div>
+
+      <div className="mt-4 rounded-card bg-ink-50 p-4">
+        <p className="text-[13px] font-bold text-ink-800">🗳 학생 추천 득표 (붙여 넣기)</p>
+        <p className="mt-0.5 text-[12px] text-ink-500">
+          엑셀·표를 그대로 복사해 붙여 넣으세요 — 줄마다 이름과 그 뒤 마지막 숫자(득표수)를 읽어요. 없는 학생은 0표. 이 기기에만 기억하고 DB에 올리지 않아요.
+        </p>
+        <textarea
+          value={voteText}
+          onChange={(e) => setVoteText(e.target.value)}
+          rows={4}
+          placeholder={"1\t이다인\t13\n2\t가동민\t9 …"}
+          className="mt-2 block w-full rounded-btn border border-ink-300 bg-white px-3 py-2 text-[13px] focus:border-brand focus:outline-none"
+        />
+        {voteText.trim() && (
+          <p className={`mt-1 text-[12px] font-bold ${parsedVotes.unknown.length ? "text-warn" : "text-success"}`}>
+            ✓ {parsedVotes.votes.size}명 · 합계 {[...parsedVotes.votes.values()].reduce((a, b) => a + b, 0)}표
+            {parsedVotes.unknown.length > 0 && ` · 명단에서 못 찾은 줄: ${parsedVotes.unknown.slice(0, 3).join(" / ")}`}
+          </p>
+        )}
       </div>
 
       <div className="mt-4 rounded-card bg-ink-50 p-4">
@@ -365,19 +446,30 @@ export default function ModelStudentPanel() {
       <div className="mt-4 grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
         <div className="space-y-2">
           <div className="rounded-card border border-ink-200 p-3">
-            <p className="text-[13px] font-bold text-ink-800">
-              학급 {saved.classPct} : 성적 {100 - saved.classPct}
-            </p>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              value={saved.classPct}
-              onChange={(e) => save({ ...saved, classPct: Number(e.target.value) })}
-              className="w-full"
-              aria-label="학급 점수 비율"
-            />
+            <p className="text-[13px] font-bold text-ink-800">반영 비율 (합으로 나눠요)</p>
+            {(
+              [
+                ["cls", "학급 점수"],
+                ["vote", "학생 추천"],
+                ["grade", "성적"],
+              ] as const
+            ).map(([k, label]) => (
+              <label key={k} className="mt-1 flex items-center gap-2 text-[12.5px] font-bold text-ink-700">
+                <span className="w-16 shrink-0">{label}</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={saved.mix[k]}
+                  onChange={(e) => save({ ...saved, mix: { ...saved.mix, [k]: Number(e.target.value) } })}
+                  className="min-w-0 flex-1"
+                  aria-label={`${label} 비율`}
+                />
+                <span className="w-8 text-right tabular-nums">{saved.mix[k]}</span>
+              </label>
+            ))}
+            {result && <p className="mt-1 text-[11px] text-ink-500">지금: {result.mixLabel}</p>}
             <label className="mt-1 flex items-center justify-between text-[13px] font-bold text-ink-800">
               뽑을 인원
               <input
@@ -446,6 +538,7 @@ export default function ModelStudentPanel() {
                       <th className="pr-2">이름</th>
                       <th className="pr-2 text-right">최종</th>
                       <th className="pr-2 text-right">학급</th>
+                      {result.hasVote && <th className="pr-2 text-right">추천 득표</th>}
                       {result.hasGrade && <th className="pr-2 text-right">성적 평균</th>}
                       {result.scoreMode && (
                         <>
@@ -470,6 +563,11 @@ export default function ModelStudentPanel() {
                         </td>
                         <td className="pr-2 text-right tabular-nums text-ink-900">{r.final.toFixed(1)}</td>
                         <td className="pr-2 text-right tabular-nums">{r.cls.toFixed(1)}</td>
+                        {result.hasVote && (
+                          <td className="pr-2 text-right tabular-nums" title={`반 안 ${Math.round(r.vp)}점`}>
+                            {r.vote}
+                          </td>
+                        )}
                         {result.hasGrade && <td className="pr-2 text-right tabular-nums">{r.ga != null ? r.ga.toFixed(1) : "-"}</td>}
                         {result.scoreMode && r.sc && (
                           <>
@@ -493,8 +591,7 @@ export default function ModelStudentPanel() {
                 </table>
               </div>
               <p className="mt-2 text-[11px] text-ink-400">
-                {result.scoreMode ? "학급 = 이벤트 뺀 점수의 반 안 순위(0~100)." : "항목 칸의 숫자는 실제 횟수·점수예요(마우스를 올리면 반 안 순위 점수)."} 최종 = 학급 {saved.classPct}% + 성적{" "}
-                {result.hasGrade ? 100 - saved.classPct : 0}%{result.hasGrade ? ` (${result.gradeNames})` : " (성적 파일을 올리고 시트를 고르면 반영)"}.
+                {result.scoreMode ? "학급 = 이벤트 뺀 점수의 반 안 순위(0~100)." : "항목 칸의 숫자는 실제 횟수·점수예요(마우스를 올리면 반 안 순위 점수)."} 최종 = {result.mixLabel} — 각각 반 안 순위(0~100)로 바꿔 합쳐요.
               </p>
             </>
           )}
