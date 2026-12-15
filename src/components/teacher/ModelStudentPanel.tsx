@@ -328,11 +328,12 @@ export default function ModelStudentPanel() {
       const final = finalOf(mw);
       // 최소 자격 — 친구 추천 1표 이상, 또는 선생님 평가 평균 2.4 이상(조용히 성실한 학생의 통로)
       const vote = voteRaw.get(s.id) ?? 0;
-      const eligible = !saved.gate || !hasVote || vote > 0 || (hasTeacher && ta >= 2.4);
+      const excluded = String(s.id) in (evalData?.ex ?? {}); // 선생님 판단으로 제외(문제 행동) — 자격과 무관하게 빠짐
+      const eligible = !excluded && (!saved.gate || !hasVote || vote > 0 || (hasTeacher && ta >= 2.4));
       // ⚠️ 엇갈림 — 선생님 평가와 다른 두 눈(추천·학급)의 평균이 반 안 순위로 50 이상 벌어짐
       const others = hasVote ? (vp + cls) / 2 : cls;
       const gap = hasTeacher ? tp - others : 0;
-      return { s, cls, gp, ga: gradeAvg.get(s.id), final, sc: scoreInfo.get(s.id), vote, vp, tp, ta, eligible, gap, finalOf };
+      return { s, cls, gp, ga: gradeAvg.get(s.id), final, sc: scoreInfo.get(s.id), vote, vp, tp, ta, eligible, excluded, gap, finalOf };
     });
     // 동점 규칙(미리 정한 순서): 최종 → 선생님 평가 → 추천 득표 → 학급 점수. 자격 없는 학생은 아래로
     const order = (list: typeof rows, f: (r: (typeof rows)[number]) => number) =>
@@ -382,7 +383,7 @@ export default function ModelStudentPanel() {
         const cells = [
           String(i + 1),
           r.s.name,
-          !r.eligible ? "자격 밖" : result.stable.has(r.s.id) ? "확정" : result.borderline.has(r.s.id) ? "경계" : "",
+          r.excluded ? "제외" : !r.eligible ? "자격 밖" : result.stable.has(r.s.id) ? "확정" : result.borderline.has(r.s.id) ? "경계" : "",
           r.final.toFixed(1),
           r.cls.toFixed(1),
           ...(result.hasVote ? [String(r.vote)] : []),
@@ -681,7 +682,11 @@ export default function ModelStudentPanel() {
                           )}
                         </td>
                         <td className="whitespace-nowrap pr-2 text-[11.5px]">
-                          {!r.eligible ? (
+                          {r.excluded ? (
+                            <span className="rounded-full bg-danger-weak px-2 py-0.5 text-danger" title={`사유: ${evalData?.ex?.[String(r.s.id)] ?? ""}`}>
+                              제외
+                            </span>
+                          ) : !r.eligible ? (
                             <span className="text-ink-400">자격 밖</span>
                           ) : result.stable.has(r.s.id) ? (
                             <span className="rounded-full bg-success-weak px-2 py-0.5 text-success">확정</span>

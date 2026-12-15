@@ -25,6 +25,8 @@ export interface ModelEval {
   r: Partial<Record<Virtue, Record<string, number>>>; // 덕목 → 번호 → 1~3 (없으면 ⭐2)
   why: Partial<Record<Virtue, Record<string, string>>>; // 근거 한 줄
   rubric?: Partial<Record<Virtue, [string, string, string]>>;
+  /** 선생님 판단으로 제외 — 번호 → 사유(빈 문자열이면 제외 해제). 문제 행동(괴롭힘·반복된 지도 등)만, 상담·피해 여부는 기준 아님 */
+  ex?: Record<string, string>;
 }
 
 const KEY = ["modelEval"];
@@ -37,7 +39,7 @@ export function useModelEval(enabled: boolean) {
     queryFn: async (): Promise<ModelEval> => {
       const s = await getDoc(ref());
       const d = (s.exists() ? s.data() : {}) as Partial<ModelEval>;
-      return { r: d.r ?? {}, why: d.why ?? {}, rubric: d.rubric };
+      return { r: d.r ?? {}, why: d.why ?? {}, rubric: d.rubric, ex: d.ex ?? {} };
     },
     staleTime: Infinity, // 선생님 한 명이 쓰는 문서 — 캐시로 갱신
   });
@@ -70,7 +72,24 @@ export function useSaveModelEval() {
     },
     [patch]
   );
-  return { setStar, setWhy, setRubric };
+  /** 제외 켜기(사유) / 끄기(null) */
+  const setExclude = useCallback(
+    async (sid: number, reason: string | null) => {
+      const ex = { [String(sid)]: reason ?? "" };
+      patch((d) => {
+        const next = { ...(d.ex ?? {}) };
+        if (reason == null) delete next[String(sid)];
+        else next[String(sid)] = reason;
+        return { ...d, ex: next };
+      });
+      if (reason == null) {
+        const { deleteField } = await import("firebase/firestore");
+        await setDoc(ref(), { ex: { [String(sid)]: deleteField() }, updatedAt: Date.now() }, { merge: true });
+      } else await setDoc(ref(), { ex, updatedAt: Date.now() }, { merge: true });
+    },
+    [patch]
+  );
+  return { setStar, setWhy, setRubric, setExclude };
 }
 
 /** 학생의 정성 평가 평균 (매기지 않은 덕목은 ⭐2) */

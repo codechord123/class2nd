@@ -39,7 +39,8 @@ export default function ModelEvalBoard({
 }) {
   const [v, setV] = useState<Virtue>("정직");
   const [editRubric, setEditRubric] = useState(false);
-  const { setStar, setWhy, setRubric } = useSaveModelEval();
+  const { setStar, setWhy, setRubric, setExclude } = useSaveModelEval();
+  const ex = data?.ex ?? {};
   const { toast } = useFeedback();
   const active = students.filter((s) => !s.inactive);
   const cap = Math.max(1, Math.round((active.length * capPct) / 100));
@@ -152,7 +153,7 @@ export default function ModelEvalBoard({
           const need = st !== 2 && !(why[String(s.id)] ?? "").trim();
           return (
             <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2">
-              <span className="w-24 shrink-0 text-[13.5px] font-bold text-ink-900">
+              <span className={`w-24 shrink-0 text-[13.5px] font-bold ${String(s.id) in ex ? "text-ink-400 line-through" : "text-ink-900"}`}>
                 {s.id}. {s.name}
               </span>
               <span className="flex gap-1" role="radiogroup" aria-label={`${s.name} ${v}`}>
@@ -189,6 +190,24 @@ export default function ModelEvalBoard({
                   need ? "border-warn bg-warn-weak" : "border-ink-300"
                 }`}
               />
+              <button
+                onClick={() => {
+                  if (String(s.id) in ex) {
+                    void setExclude(s.id, null).catch(() => toast("저장하지 못했어요.", "error"));
+                    return;
+                  }
+                  const reason = window.prompt(
+                    `${s.name} 학생을 후보에서 제외할까요?\n사유(선생님만 봐요): 문제 행동 — 예) 11월 친구 괴롭힘, 지도 후에도 반복`
+                  );
+                  if (reason && reason.trim()) void setExclude(s.id, reason.trim()).catch(() => toast("저장하지 못했어요.", "error"));
+                }}
+                title={String(s.id) in ex ? `제외 사유: ${ex[String(s.id)]} (누르면 해제)` : "선생님 판단으로 후보에서 제외"}
+                className={`press h-8 rounded-full px-2.5 text-[11.5px] font-bold ${
+                  String(s.id) in ex ? "bg-danger-weak text-danger" : "text-ink-400 ring-1 ring-ink-200 hover:text-danger"
+                }`}
+              >
+                {String(s.id) in ex ? "제외됨 ✕" : "제외"}
+              </button>
               {r && (
                 <span className="flex flex-wrap gap-1 text-[11px] font-bold text-ink-500">
                   <span className="rounded-full bg-ink-100 px-2 py-0.5" title="할 일 완주한 날 ÷ 출석한 학사일">
