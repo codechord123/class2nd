@@ -56,7 +56,7 @@ interface Saved {
   /** 학급·추천·성적 비율 (합으로 나눠 씀) — 사용자 2026-12 "아이들이 직접 추천한 득표 + 학습 프로그램 점수" */
   mix: { cls: number; vote: number; grade: number; teacher: number };
   pick: number;
-  capPct: number; // 정성 평가 ⭐3 상한 (반의 %)
+  starCap: number; // 정성 평가 ⭐3 상한 (반의 %, 100 = 제한 없음 — 사용자 2026-12 "8명 제한 없애줘")
   gate: boolean; // 최소 자격: 추천 1표 이상 또는 정성 평가 평균 2.4 이상
   blind: boolean; // 평가하는 동안 결과 표 가리기
 }
@@ -70,12 +70,12 @@ function loadSaved(): Saved {
       classPct: v?.classPct ?? 70,
       mix: { ...DEFAULT_MIX, ...(v?.mix ?? {}) },
       pick: v?.pick ?? 8,
-      capPct: v?.capPct ?? 33,
+      starCap: v?.starCap ?? 100,
       gate: v?.gate ?? true,
       blind: v?.blind ?? true,
     };
   } catch {
-    return { mode: "score", w: { ...DEFAULT_W }, classPct: 70, mix: { ...DEFAULT_MIX }, pick: 8, capPct: 33, gate: true, blind: true };
+    return { mode: "score", w: { ...DEFAULT_W }, classPct: 70, mix: { ...DEFAULT_MIX }, pick: 8, starCap: 100, gate: true, blind: true };
   }
 }
 
@@ -530,7 +530,7 @@ export default function ModelStudentPanel() {
 
       {show && (
         <div className="mt-4">
-          <ModelEvalBoard data={evalData} refs={evalRefs} capPct={saved.capPct} onCapPct={(n) => save({ ...saved, capPct: n })} />
+          <ModelEvalBoard data={evalData} refs={evalRefs} capPct={saved.starCap} onCapPct={(n) => save({ ...saved, starCap: n })} />
           <label className="mt-2 flex items-center gap-1.5 text-[12.5px] font-bold text-ink-700">
             <input type="checkbox" checked={saved.blind} onChange={(e) => save({ ...saved, blind: e.target.checked })} />
             평가하는 동안 결과 표 가리기 (점수·추천에 끌려가지 않게 — 평가를 마치면 끄세요)

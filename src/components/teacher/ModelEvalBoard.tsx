@@ -43,7 +43,8 @@ export default function ModelEvalBoard({
   const ex = data?.ex ?? {};
   const { toast } = useFeedback();
   const active = students.filter((s) => !s.inactive);
-  const cap = Math.max(1, Math.round((active.length * capPct) / 100));
+  const noCap = capPct >= 100;
+  const cap = noCap ? active.length : Math.max(1, Math.round((active.length * capPct) / 100));
   const rubric = data?.rubric?.[v] ?? DEFAULT_RUBRIC[v];
   const stars = data?.r[v] ?? {};
   const why = data?.why[v] ?? {};
@@ -58,7 +59,7 @@ export default function ModelEvalBoard({
   const pick = (sid: number, star: number) => {
     const cur = stars[String(sid)] ?? 2;
     if (star === cur) return;
-    if (star === 3 && threes >= cap) {
+    if (star === 3 && !noCap && threes >= cap) {
       toast(`‘${v}’ ⭐3은 ${cap}명까지예요 (반의 ${capPct}%). 다른 학생의 ⭐3을 먼저 줄여 주세요.`, "warn");
       return;
     }
@@ -79,6 +80,7 @@ export default function ModelEvalBoard({
             className="rounded-btn border border-ink-300 px-1.5 py-1"
             aria-label="⭐3 상한"
           >
+            <option value={100}>제한 없음</option>
             {[20, 25, 33, 40, 50].map((n) => (
               <option key={n} value={n}>
                 반의 {n}% ({Math.max(1, Math.round((active.length * n) / 100))}명)
@@ -141,7 +143,7 @@ export default function ModelEvalBoard({
           ))}
         </ul>
         <p className="mt-1.5 text-[11.5px] font-bold text-ink-500">
-          ⭐3 {threes}/{cap}명
+          ⭐3 {threes}{noCap ? "명" : `/${cap}명`}
         </p>
       </div>
 
