@@ -13,6 +13,7 @@ import {
   useSaveModelEval,
   type ModelEval,
   type Virtue,
+  draftReason,
 } from "@/lib/query/modelEval";
 import { useFeedback } from "@/components/ui/Feedback";
 
@@ -39,7 +40,28 @@ export default function ModelEvalBoard({
 }) {
   const [v, setV] = useState<Virtue>("정직");
   const [editRubric, setEditRubric] = useState(false);
-  const { setStar, setWhy, setRubric, setExclude } = useSaveModelEval();
+  const { setStar, setWhy, setWhyMany, setRubric, setExclude } = useSaveModelEval();
+  const [withTwo, setWithTwo] = useState(false);
+  /** 빈 근거 칸을 매긴 ⭐에 맞는 한 줄 기록평 초안으로 (이미 쓴 근거는 그대로) */
+  const fillDrafts = (scope: "one" | "all") => {
+    const items: { v: Virtue; sid: number; text: string }[] = [];
+    for (const vv of scope === "all" ? VIRTUES : [v]) {
+      for (const s of active) {
+        const st = data?.r[vv]?.[String(s.id)] ?? 2;
+        if (st === 2 && !withTwo) continue;
+        if ((data?.why[vv]?.[String(s.id)] ?? "").trim()) continue;
+        items.push({ v: vv, sid: s.id, text: draftReason(vv, st, s.id, refs?.get(s.id)) });
+      }
+    }
+    if (!items.length) {
+      toast("채울 빈 근거가 없어요.", "warn");
+      return;
+    }
+    void setWhyMany(items).then(
+      () => toast(`근거 ${items.length}칸을 채웠어요 — 초안이니 장면에 맞게 고쳐 주세요.`, "success"),
+      () => toast("저장하지 못했어요.", "error")
+    );
+  };
   const ex = data?.ex ?? {};
   const { toast } = useFeedback();
   const active = students.filter((s) => !s.inactive);
@@ -145,6 +167,19 @@ export default function ModelEvalBoard({
         <p className="mt-1.5 text-[11.5px] font-bold text-ink-500">
           ⭐3 {threes}{noCap ? "명" : `/${cap}명`}
         </p>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <button onClick={() => fillDrafts("one")} className="press h-8 rounded-full bg-ink-900 px-3 text-[12px] font-bold text-white">
+            ✍️ ‘{v}’ 빈 근거 채우기
+          </button>
+          <button onClick={() => fillDrafts("all")} className="press h-8 rounded-full bg-white px-3 text-[12px] font-bold text-ink-800 ring-1 ring-ink-200">
+            5덕목 모두
+          </button>
+          <label className="flex items-center gap-1 text-[11.5px] font-bold text-ink-600">
+            <input type="checkbox" checked={withTwo} onChange={(e) => setWithTwo(e.target.checked)} />
+            ⭐2도 채우기
+          </label>
+          <span className="text-[11px] text-ink-400">매긴 ⭐에 맞는 한 줄 초안 — 이미 쓴 근거는 그대로 둬요</span>
+        </div>
       </div>
 
       {/* 학생 25명 */}
