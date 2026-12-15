@@ -219,6 +219,11 @@ export interface RangeReport {
   dayCount: Record<string, Record<string, number>>;
   /** 날짜 → studentId → 이벤트 배수가 붙는 항목(comp·mission·mvp·fair·read) 점수 — '이벤트 뺀 점수' 계산용 */
   boostable: Record<string, Record<string, Record<string, number>>>;
+  /** 학사일(점수 집계된 날 중 schoolDay) 목록 — 할 일 완주율의 분모 */
+  schoolDays: string[];
+  /** studentId → 부서장 평가 O/X 받은 칸 수 (O 개수, 전체 칸 수) */
+  peerO: Record<string, number>;
+  peerN: Record<string, number>;
   days: number;
 }
 export function useRangeReport(start: string, end: string, enabled: boolean) {
@@ -243,6 +248,9 @@ export function useRangeReport(start: string, end: string, enabled: boolean) {
       const sumByCat: Record<string, Record<string, number>> = {};
       const dayCount: Record<string, Record<string, number>> = {};
       const boostable: Record<string, Record<string, Record<string, number>>> = {};
+      const schoolDays: string[] = [];
+      const peerO: Record<string, number> = {};
+      const peerN: Record<string, number> = {};
       const BOOSTABLE = ["comp", "mission", "mvp", "fair", "read"] as const;
       const CATS = ["peer", "groupRank", "bonus", "mission", "comp", "boss", "fair", "allDone", "mvp", "best", "read", "late", "cmt"] as const;
       let compliments = 0,
@@ -291,6 +299,15 @@ export function useRangeReport(start: string, end: string, enabled: boolean) {
         for (const [g, r] of Object.entries(meta.ranks ?? {}))
           if (r === 1) rank1ByGroup[g] = (rank1ByGroup[g] ?? 0) + 1;
         for (const w of meta.mvpWinners ?? []) mvpCount[String(w)] = (mvpCount[String(w)] ?? 0) + 1;
+        const m2 = data._meta as { schoolDay?: boolean; peerDetail?: Record<string, { checks?: boolean[] }[]> } | undefined;
+        const dow = new Date(`${day.id}T00:00:00+09:00`).getUTCDay();
+        if (m2?.schoolDay ?? (dow !== 0 && dow !== 6)) schoolDays.push(day.id);
+        for (const [to, list] of Object.entries(m2?.peerDetail ?? {}))
+          for (const e of list ?? [])
+            for (const c of e.checks ?? []) {
+              peerN[to] = (peerN[to] ?? 0) + 1;
+              if (c) peerO[to] = (peerO[to] ?? 0) + 1;
+            }
       });
       return {
         totals,
@@ -306,6 +323,9 @@ export function useRangeReport(start: string, end: string, enabled: boolean) {
         sumByCat,
         dayCount,
         boostable,
+        schoolDays,
+        peerO,
+        peerN,
         days,
       };
     },
