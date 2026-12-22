@@ -2,7 +2,8 @@
 // 거북이 독서 — 하위탭 구조 리빌드:
 //   상단 히어로(배너+경고+마라톤)는 항상, 나머지는 [쓰기|감상문|순위|1학기] 탭으로 분리.
 //   감상문에는 친구 댓글(레드팀 만장일치 차용). 목표는 1학기와 이어서 진행.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSettings } from "@/lib/query/settings";
 import { aggregateDate } from "@/lib/aggregate";
@@ -38,11 +39,13 @@ import ClassBanner from "@/components/ClassBanner";
 import SubTabs from "@/components/ui/SubTabs";
 import Pager from "@/components/ui/Pager";
 import EmptyState from "@/components/ui/EmptyState";
-import { SkeletonList } from "@/components/ui/Skeleton";
+import { SkeletonList, SkeletonPage } from "@/components/ui/Skeleton";
+import ReadingManage, { READING_MANAGE_SECTIONS, type ReadingManageSection } from "@/components/reading/ReadingManage";
+import { revealHashOnMount } from "@/lib/revealPanel";
 import Linkify from "@/components/ui/Linkify";
 import { useFeedback } from "@/components/ui/Feedback";
 
-type Tab = "write" | "list" | "library";
+type Tab = "write" | "list" | "library" | "manage"; // manage = 선생님 전용 관리 (규칙·보정·감상문집·이벤트)
 
 // 게시판 통합용 — 1학기 정적 감상문을 2학기 형태에 얹은 것 (s1=true면 수정·삭제·댓글 없음)
 type ListReport = ReadingReport2 & { s1?: boolean; s1Date?: string };
@@ -343,7 +346,16 @@ function BookCover({ r, size, locked }: { r: ReadingReport2; size: "sm" | "lg"; 
 }
 
 
-export default function ReadingPage() {
+// useSearchParams는 Suspense 안에서 (정적 빌드 요구사항)
+export default function ReadingPageRoute() {
+  return (
+    <Suspense fallback={<SkeletonPage />}>
+      <ReadingPage />
+    </Suspense>
+  );
+}
+
+function ReadingPage() {
   const { role, studentId, preview } = useSession();
   const { toast, confirm } = useFeedback();
   const week = weekOfDate(todayKST(), SEMESTER_START, TOTAL_WEEKS);
@@ -378,11 +390,25 @@ export default function ReadingPage() {
     }
   }
 
-  const [tab, setTab] = useState<Tab>(role === "teacher" ? "list" : "write");
-  // /reading#library — 교사 개요의 연체 알림 등에서 학급문고로 바로 (렌더 중 setState 피해 다음 프레임)
+  // 탭 — 평소엔 화면 안 상태. 주소에 ?v= 가 있으면 그 탭이 이긴다:
+  //   ?v=manage (선생님 관리 · &s=분류) · ?v=library (학급문고) — 찾기 칸·옮긴 자리 안내·알림에서 바로 온다.
+  const sp = useSearchParams();
+  const vParam = sp.get("v");
+  const isTeacher = role === "teacher";
+  const [tabState, setTabState] = useState<Exclude<Tab, "manage">>(isTeacher ? "list" : "write");
+  const tab: Tab = isTeacher && vParam === "manage" ? "manage" : vParam === "library" ? "library" : tabState;
+  const manageSec: ReadingManageSection = (READING_MANAGE_SECTIONS as readonly string[]).includes(sp.get("s") ?? "")
+    ? (sp.get("s") as ReadingManageSection)
+    : "rules";
+  const setTab = (k: Tab) => {
+    if (k === "manage") return window.history.pushState(null, "", "/reading?v=manage");
+    setTabState(k);
+    if (vParam) window.history.pushState(null, "", "/reading"); // 주소의 탭 지정을 걷어야 고른 탭이 보인다
+  };
+  // /reading#library — 옛 주소(교사 개요의 연체 알림 등)도 학급문고로. 그 밖의 #칸 은 그 칸까지 스크롤.
   useEffect(() => {
-    if (window.location.hash !== "#library") return;
-    const t = requestAnimationFrame(() => setTab("library"));
+    if (window.location.hash !== "#library") return revealHashOnMount();
+    const t = requestAnimationFrame(() => setTabState("library"));
     return () => cancelAnimationFrame(t);
   }, []);
   const [search, setSearch] = useState("");
@@ -643,28 +669,42 @@ export default function ReadingPage() {
 
   return (
     <div className="space-y-4">
-      {/* 히어로: 학급 목표(교사 편집) + 경고 + [마라톤·순위 한 카드] — 상단 다이어트 */}
-      <ClassBanner compact />
-      <ReadingAlert />
-      <section className="rounded-card border border-ink-200 bg-white p-4 shadow-card">
-        <TurtleMarathon bare />
-        <div className="mt-3 border-t border-ink-100 pt-2.5">
-          <h3 className="text-sm font-bold text-emerald-900">🏁 독서 순위 (1·2학기 합산)</h3>
-          <div className="mt-1">
-            <RankCarousel stats={stats} />
-          </div>
-        </div>
-      </section>
+      {/* 히어로: 학급 목표(교사 편집) + 경고 + [마라톤·순위 한 카드] — 상단 다이어트.
+          관리 탭에선 뺀다 — 설정을 고치러 왔는데 마라톤을 지나 내려가야 하면 안 된다. */}
+      {tab !== "manage" && (
+        <>
+          <ClassBanner compact />
+          <ReadingAlert />
+          <section className="rounded-card border border-ink-200 bg-white p-4 shadow-card">
+            <TurtleMarathon bare />
+            <div className="mt-3 border-t border-ink-100 pt-2.5">
+              <h3 className="text-sm font-bold text-emerald-900">🏁 독서 순위 (1·2학기 합산)</h3>
+              <div className="mt-1">
+                <RankCarousel stats={stats} />
+              </div>
+            </div>
+          </section>
+        </>
+      )}
 
       <SubTabs<Tab>
         tabs={[
           { key: "write", label: "✍️ 쓰기" },
           { key: "list", label: `📖 감상문 (1·2학기)` },
           { key: "library", label: "📚 학급문고" },
+          // 선생님만 — 독서 규칙·권수 보정·감상문집·이벤트를 독서 화면에서 (2026-12 주제별 정리)
+          ...(isTeacher ? [{ key: "manage" as const, label: "관리" }] : []),
         ]}
         active={tab}
         onChange={setTab}
       />
+
+      {tab === "manage" && isTeacher && (
+        <ReadingManage
+          section={manageSec}
+          onSection={(s) => window.history.pushState(null, "", `/reading?v=manage&s=${s}`)}
+        />
+      )}
 
       {/* 📚 학급문고 — 대출 기록(사서) · 내가 빌린 책. 돌려준 책은 제목이 채워진 감상문 쓰기로 */}
       {tab === "library" && (

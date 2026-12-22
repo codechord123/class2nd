@@ -4,7 +4,8 @@
 //            모든 신청·편지·건의를 한 줄씩, 상점은 바로 승인·반려)
 //   [💌 편지함] 모든 학생 편지를 게시판처럼 + 태그 모아보기 (LetterBoard)
 // 머리의 🔔(TeacherBell)과 교사 탭줄의 '알림함'이 이 화면으로 데려온다. 여기를 열면 모든 기기의 종이 꺼진다.
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useSession } from "@/stores/session";
 import Card from "@/components/ui/Card";
 import EmptyState from "@/components/ui/EmptyState";
@@ -19,11 +20,30 @@ import { useAllLetters } from "@/lib/query/letters";
 import { useSettings } from "@/lib/query/settings";
 import { isRequestOpen, requestWindowLabel } from "@/lib/requestWindow";
 
-export default function InboxPage() {
-  const { role } = useSession();
-  const [tab, setTab] = useState<"feed" | "letters">(() =>
-    typeof window !== "undefined" && window.location.hash === "#letters" ? "letters" : "feed"
+// useSearchParams는 Suspense 안에서 (정적 빌드 요구사항)
+export default function InboxPageRoute() {
+  return (
+    <Suspense fallback={null}>
+      <InboxPage />
+    </Suspense>
   );
+}
+
+function InboxPage() {
+  const { role } = useSession();
+  // 탭은 주소(?v=letters)에서 — 찾기 칸·알림에서 편지함으로 바로 오고, 새로고침해도 그 탭 그대로.
+  // 옛 주소 /inbox#letters 도 편지함으로 (열릴 때 한 번 ?v=letters 로 고쳐 쓴다).
+  const vParam = useSearchParams().get("v");
+  const [hashLetters] = useState(() => typeof window !== "undefined" && window.location.hash === "#letters");
+  useEffect(() => {
+    if (hashLetters) window.history.replaceState(null, "", "/inbox?v=letters");
+  }, [hashLetters]);
+  const [left, setLeft] = useState(false); // 옛 #letters 로 와서 '처리할 일'을 누른 뒤
+  const tab: "feed" | "letters" = vParam === "letters" || (hashLetters && !left && vParam == null) ? "letters" : "feed";
+  const setTab = (k: "feed" | "letters") => {
+    setLeft(true);
+    window.history.pushState(null, "", k === "letters" ? "/inbox?v=letters" : "/inbox");
+  };
   if (role !== "teacher")
     return (
       <Card title="📬 알림함">

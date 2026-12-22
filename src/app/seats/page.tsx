@@ -32,6 +32,8 @@ import {
   swapWeekOf,
 } from "@/lib/query/seatChange";
 import SegmentedControl from "@/components/ui/SegmentedControl";
+import SeatManage from "@/components/seats/SeatManage";
+import { revealHashOnMount } from "@/lib/revealPanel";
 import { useBalances, useMyRequests } from "@/lib/query/wallet";
 import type { RoleKey } from "@/types";
 
@@ -100,6 +102,8 @@ export default function SeatsPage() {
         localStorage.setItem(`seat-decided-seen-${studentId}`, String(Date.now()));
       } catch {}
   }, [role, studentId]);
+  // /seats#seat-swap 처럼 칸까지 지정해 들어오면 그 칸으로 (찾기 칸·옮긴 자리 안내)
+  useEffect(() => revealHashOnMount(), []);
   const { toast, confirm } = useFeedback();
 
   const deadline = seatChangeDeadline(sessionMeta.weekStart);
@@ -380,6 +384,9 @@ export default function SeatsPage() {
           )}
         </section>
       )}
+
+      {/* 선생님: 승인·직접 바꾸기·비용을 자리표 바로 아래에서 (예전엔 오늘 운영·설정에 흩어져 있었다) */}
+      {role === "teacher" && <SeatManage />}
     </div>
   );
 }

@@ -13,28 +13,20 @@ import { runAutoTasks } from "@/lib/autoRun";
 import { runDailyAutoBackup } from "@/lib/backup";
 import { todayKST, weekOfDate } from "@/lib/date";
 import { studentById, students } from "@/lib/roster";
-import {
-  usePendingSeatRequests,
-  useDecideSeatRequest,
-  findOccupant,
-  useSchedule,
-  requestWhen,
-} from "@/lib/query/seatChange";
+import { useSchedule } from "@/lib/query/seatChange";
 import { useBestGroups, useSetBestGroup } from "@/lib/query/classMeta";
 import LinksEditor from "@/components/teacher/LinksEditor";
 import { TeacherMemoWidget, BiweeklySettlePanel, BonusPanel } from "@/components/teacher/MemoAndSettle";
 import PasswordResetPanel from "@/components/teacher/PasswordResetPanel";
-import ReadingAdjustPanel from "@/components/teacher/ReadingAdjustPanel";
 import { SilverAdjustPanel, GoldAdjustPanel } from "@/components/teacher/AdjustPanels";
 import TransferPanel from "@/components/teacher/TransferPanel";
-import SeatSwapPanel from "@/components/teacher/SeatSwapPanel";
+import SeatApprovePanel from "@/components/teacher/SeatApprovePanel";
+import MovedNote from "@/components/ui/MovedNote";
 import CoinAuditPanel from "@/components/teacher/CoinAuditPanel";
-import TurtleEventPanel from "@/components/teacher/TurtleEventPanel";
 import ClassDashboard from "@/components/teacher/ClassDashboard";
 import UiTextPanel from "@/components/teacher/UiTextPanel";
 import TabConfigPanel from "@/components/teacher/TabConfigPanel";
 import BackupPanel from "@/components/teacher/BackupPanel";
-import BookletExportPanel from "@/components/teacher/BookletExportPanel";
 import StudyPrintPanel from "@/components/teacher/StudyPrintPanel";
 import CsvExportPanel from "@/components/teacher/CsvExportPanel";
 import DailyReportPanel from "@/components/teacher/DailyReportPanel";
@@ -52,6 +44,7 @@ import ModelStudentPanel from "@/components/teacher/ModelStudentPanel";
 import SideSections from "@/components/ui/SideSections";
 import Button from "@/components/ui/Button";
 import NumberStepper from "@/components/ui/NumberStepper";
+import { teacherUrl, type TTab } from "@/lib/navIndex";
 import { RankPointsEditor } from "@/components/teacher/SettingsEditors";
 import PeerCriteriaEditor from "@/components/teacher/PeerCriteriaEditor";
 import AppealPanel from "@/components/teacher/AppealPanel";
@@ -65,13 +58,30 @@ import S1MergePanel from "@/components/teacher/S1MergePanel";
 import TeacherLogPanel from "@/components/teacher/TeacherLogPanel";
 import MoodPanel from "@/components/teacher/MoodPanel";
 import { revealPanel } from "@/lib/revealPanel";
-import DuplicateReportPanel from "@/components/teacher/DuplicateReportPanel";
+import { goHref } from "@/lib/goHref";
 import { requestWindowLabel } from "@/lib/requestWindow";
 import { useFeedback } from "@/components/ui/Feedback";
 import { SEMESTER_START, TOTAL_WEEKS } from "@/lib/schedule";
 import type { ClassSettings } from "@/types";
 
-type TTab = "today" | "students" | "log" | "settings";
+// 3·4단(세그먼트·분류) — 주소(?v= · ?s=)에 남긴다. 새로고침·뒤로 가기·즐겨찾기·찾기 칸이 그 자리로 데려온다.
+const S_VIEWS = ["board", "report", "adjust", "check", "award"] as const;
+const ADJ_SECS = ["appeal", "bonus", "reading", "money", "settle"] as const;
+const SET_SECS = ["rules", "eval", "notice", "accounts", "seats", "export", "backup", "etc"] as const;
+const LOG_VIEWS = ["log", "mood"] as const;
+const pick = <K extends string>(x: string | null, allowed: readonly K[], d: K): K =>
+  (allowed as readonly string[]).includes(x ?? "") ? (x as K) : d;
+
+// 옛 주소(/teacher#panel-…)로 들어와도 그 패널이 있는 탭·분류를 찾아간다
+const HASH_DEST: Record<string, { t: TTab | "inbox"; v?: string; s?: string }> = {
+  "panel-letters": { t: "inbox" },
+  "panel-log": { t: "log" },
+  "panel-mood": { t: "log", v: "mood" },
+  "panel-appeal": { t: "students", v: "adjust", s: "appeal" },
+  "panel-hidden": { t: "students", v: "adjust", s: "appeal" },
+  "panel-seat-approve": { t: "today" },
+  "panel-password": { t: "settings", s: "accounts" },
+};
 
 // useSearchParams는 Suspense 안에서 (정적 빌드 요구사항)
 export default function TeacherPageRoute() {
@@ -92,23 +102,24 @@ function TeacherPage() {
   //   오늘 운영(출결·자리 승인·제출·순위·집계) / 학생·점수(현황판·리포트·보정 전부) / 일지·감정 / 설정
   //   편지는 '할 일(/inbox)'로 옮겼다 — 받은 편지·보내기·태그가 한 곳에.
   const router = useRouter();
-  const tParam = useSearchParams().get("t");
+  const sp = useSearchParams();
+  const tParam = sp.get("t");
   const tTab: TTab = tParam === "students" || tParam === "log" || tParam === "settings" ? tParam : "today";
   const tabUrl = (x: string) => {
     const k = x === "status" || x === "manage" ? "students" : x;
     return k === "today" ? "/teacher" : `/teacher?t=${k}`;
   };
-  const setTTab = (x: string) => router.push(tabUrl(x));
-  // 학생·점수 안의 3단 — 이의제기·숨은 기여로 들어오면 '점수 보정'을 먼저
-  const hash0 = typeof window !== "undefined" ? window.location.hash : "";
-  const [setSec, setSetSec] = useState<"rules" | "eval" | "notice" | "accounts" | "seats" | "export" | "backup" | "etc">(() =>
-    hash0 === "#panel-password" ? "accounts" : "rules"
-  );
-  const [adjSec, setAdjSec] = useState<"appeal" | "bonus" | "reading" | "money" | "settle">("appeal");
-  const [logView, setLogView] = useState<"log" | "mood">(() => (hash0 === "#panel-mood" ? "mood" : "log"));
-  const [sView, setSView] = useState<"board" | "report" | "adjust" | "check" | "award">(() =>
-    typeof window !== "undefined" && /panel-(appeal|hidden)/.test(window.location.hash) ? "adjust" : "board"
-  );
+  // 화면 안 3·4단은 주소에서 읽는다 (예전엔 useState — 새로고침하면 처음으로 돌아가고 바로 가는 주소가 없었다).
+  // 바꿀 땐 history.pushState — 서버에 다녀오지 않아 누르는 즉시 바뀌고, 뒤로 가기로 직전 분류로 돌아간다.
+  const sView = pick(tTab === "students" ? sp.get("v") : null, S_VIEWS, "board");
+  const adjSec = pick(tTab === "students" && sView === "adjust" ? sp.get("s") : null, ADJ_SECS, "appeal");
+  const setSec = pick(tTab === "settings" ? sp.get("s") : null, SET_SECS, "rules");
+  const logView = pick(tTab === "log" ? sp.get("v") : null, LOG_VIEWS, "log");
+  const goSub = (t: TTab, v?: string, s?: string) => window.history.pushState(null, "", teacherUrl(t, v, s));
+  const setSView = (v: (typeof S_VIEWS)[number]) => goSub("students", v);
+  const setAdjSec = (s: (typeof ADJ_SECS)[number]) => goSub("students", "adjust", s);
+  const setSetSec = (s: (typeof SET_SECS)[number]) => goSub("settings", undefined, s);
+  const setLogView = (v: (typeof LOG_VIEWS)[number]) => goSub("log", v);
   const [date, setDate] = useState(todayKST());
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<AggregateResult | null>(null);
@@ -117,10 +128,6 @@ function TeacherPage() {
 
   // 설정 드래프트 — null이면 서버값 사용, 편집 시 모듈형 컨트롤이 직접 값 조작
   const [dRank, setDRank] = useState<number[] | null>(null);
-  const [dQuota, setDQuota] = useState<number | null>(null);
-  const [dCharLimit, setDCharLimit] = useState<number | null>(null);
-  const [dSeat, setDSeat] = useState<number | null>(null);
-  const [dSeatDay, setDSeatDay] = useState<number | null>(null);
   const [dOpen, setDOpen] = useState<number | null>(null);
   const [dClose, setDClose] = useState<number | null>(null);
   const [dPresident, setDPresident] = useState<number | null | undefined>(undefined); // undefined=미편집
@@ -131,10 +138,6 @@ function TeacherPage() {
   const [themeBusy, setThemeBusy] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
 
-  const isTeacher = role === "teacher";
-  const { data: pendSeat } = usePendingSeatRequests(isTeacher);
-  const decideSeat = useDecideSeatRequest();
-
 
   // 자리 교환을 반영한 오늘 배치 — 순위 저장 시 기록하는 의장이 실제 자리와 맞게
   const todaySchedule = useSchedule(weekOfDate(date, SEMESTER_START, TOTAL_WEEKS), date);
@@ -142,26 +145,20 @@ function TeacherPage() {
   const setBestGroup = useSetBestGroup();
   const [bestRanking, setBestRanking] = useState<number[]>([]); // 누른 순서 = 1위→5위
 
-  // 개요 카드 등에서 /teacher#panel-... 로 들어오면 그 패널까지 데려다준다
-  // (탭만 맞춰도 접힌 <details> 안이거나 화면 밖이면 아무 일도 없어 보인다)
-  const HASH_TAB: Record<string, TTab | "inbox"> = {
-    "panel-letters": "inbox",
-    "panel-log": "log",
-    "panel-mood": "log",
-    "panel-appeal": "students",
-    "panel-hidden": "students",
-    "panel-seat-approve": "today",
-    "panel-password": "settings",
-  };
+  // 개요 카드·알림 게시판·찾기 칸에서 /teacher…#패널 로 들어오면 그 패널까지 데려다준다
+  // (탭만 맞춰도 화면 밖이면 아무 일도 없어 보인다). 옛 #panel-… 주소는 탭·분류까지 맞춰 준다.
   useEffect(() => {
     if (role !== "teacher") return;
     const id = window.location.hash.replace(/^#/, "");
-    const tab = HASH_TAB[id];
-    if (!tab) return;
+    if (!id) return;
+    const dest = HASH_DEST[id];
     // 렌더 중 동기 setState를 피해 다음 프레임에 — revealPanel도 그때 패널을 찾는다
     const t = requestAnimationFrame(() => {
-      if (tab === "inbox") return router.replace("/inbox#letters");
-      if (tab !== tTab) router.replace(`${tabUrl(tab)}#${id}`);
+      if (dest?.t === "inbox") return router.replace("/inbox?v=letters");
+      if (dest) {
+        const url = teacherUrl(dest.t, dest.v, dest.s);
+        if (url !== window.location.pathname + window.location.search) window.history.replaceState(null, "", `${url}#${id}`);
+      }
       revealPanel(id);
     });
     return () => cancelAnimationFrame(t);
@@ -385,10 +382,6 @@ function TeacherPage() {
     // 이 화면의 낡은 값으로 되돌아간다 (2026-11 실사례: '잠금/우체통 스위치가 잘 안 돼')
     const next: Partial<ClassSettings> = {
       rankPoints: dRank ?? settings!.rankPoints,
-      weeklyReadingQuota: dQuota ?? settings!.weeklyReadingQuota,
-      readingCharLimit: dCharLimit ?? settings!.readingCharLimit,
-      seatChangeCost: dSeat ?? settings!.seatChangeCost,
-      seatDayCost: dSeatDay ?? settings!.seatDayCost ?? 5,
       requestOpenHour: dOpen ?? settings!.requestOpenHour,
       requestCloseHour: dClose ?? settings!.requestCloseHour,
       presidentId: dPresident !== undefined ? dPresident : (settings!.presidentId ?? null),
@@ -435,7 +428,7 @@ function TeacherPage() {
             sections={[
               { key: "appeal", label: "이의제기·숨은 기여", desc: "학생이 올린 것 처리" },
               { key: "bonus", label: "보너스·이벤트", desc: "개인 보너스·점수 배수·베플" },
-              { key: "reading", label: "독서 보정", desc: "권수 보정·중복 감상문" },
+              { key: "reading", label: "독서 보정", desc: "독서 › 관리로 옮겼어요" },
               { key: "money", label: "실버·골드", desc: "지급·차감·학급 골드" },
               { key: "settle", label: "정산·이관", desc: "2주 정산·1학기 실버 합치기" },
             ]}
@@ -455,28 +448,33 @@ function TeacherPage() {
             {adjSec === "bonus" && (
               <>
                 <BonusPanel />
-                <EventBoostPanel />
+                <div id="adj-event">
+                  <EventBoostPanel />
+                </div>
                 <BestPlayerRecalcPanel />
               </>
             )}
             {adjSec === "reading" && (
-              <>
-                <ReadingAdjustPanel />
-                <DuplicateReportPanel />
-              </>
+              <MovedNote what="독서 권수 보정 · 중복 감상문 점검" where="독서 › 관리" href="/reading?v=manage&s=adjust" />
             )}
             {adjSec === "money" && (
               <>
                 {/* 현황판에 섞여 있던 골드 ±·전원 지급·여러 명 차감을 여기로 — 현황판은 '보기'만 */}
                 <ClassDashboard view="money" />
-                <SilverAdjustPanel />
-                <GoldAdjustPanel />
+                <div id="adj-silver">
+                  <SilverAdjustPanel />
+                </div>
+                <div id="adj-gold">
+                  <GoldAdjustPanel />
+                </div>
               </>
             )}
             {adjSec === "settle" && (
               <>
                 <BiweeklySettlePanel />
-                <S1MergePanel />
+                <div id="adj-s1">
+                  <S1MergePanel />
+                </div>
               </>
             )}
           </SideSections>
@@ -484,7 +482,9 @@ function TeacherPage() {
         {sView === "check" && (
           <>
             <ScoreDiagnosisPanel />
-            <BulkRecalcPanel />
+            <div id="check-bulk">
+              <BulkRecalcPanel />
+            </div>
           </>
         )}
       </>)}
@@ -509,7 +509,7 @@ function TeacherPage() {
             // 넓은 화면: 쓰기 | 모아보기 나란히 (한 화면에), 메모장은 아래 전체 폭
             <div id="panel-log" className="grid items-start gap-4 xl:grid-cols-2">
               <TeacherLogPanel />
-              <div className="xl:col-span-2">
+              <div id="log-memo" className="xl:col-span-2">
                 <TeacherMemoWidget />
               </div>
             </div>
@@ -521,13 +521,10 @@ function TeacherPage() {
       {/* 📋 오늘 할 일 — 흩어진 대기 항목 한 줄 요약 + 규칙 미게시·순위 미선정 경고 */}
       <TodayBriefing
         onGo={(t, anchor) => {
-          if (anchor && /panel-(appeal|hidden)/.test(anchor)) {
-            setSView("adjust");
-            setAdjSec("appeal");
-          }
-          if (anchor === "panel-password") setSetSec("accounts");
-          setTTab(t);
-          if (anchor) revealPanel(anchor); // 탭 렌더를 기다렸다가 펼치고 스크롤
+          // 탭 + 그 안의 분류까지 주소로 — 그다음 패널을 찾아 스크롤·강조
+          const dest = anchor ? HASH_DEST[anchor] : undefined;
+          const url = dest && dest.t !== "inbox" ? teacherUrl(dest.t, dest.v, dest.s) : tabUrl(t);
+          goHref(router, anchor ? `${url}#${anchor}` : url);
         }}
       />
 
@@ -536,102 +533,18 @@ function TeacherPage() {
       <div className="grid items-start gap-4 lg:grid-cols-2">
       <div className="space-y-4">
       {/* 🙋 출결 — 결석을 먼저 찍어야 할 일 완주·모둠 보너스·뽑기가 맞는다 (예전엔 모둠 화면에 있었다) */}
-      <AttendancePanel />
+      <div id="today-attend">
+        <AttendancePanel />
+      </div>
       {/* 🎫 자리 변경 승인 — 매일 처리하는 일이라 오늘 운영으로 (예전엔 설정·기타 맨 아래에 숨어 있었다) */}
-      {!!pendSeat?.length && (
-      <section id="panel-seat-approve" className="rounded-card border border-ink-200 bg-white p-5">
-        <h2 className="text-lg font-bold">
-          🎫 자리 변경 승인 대기{" "}
-          <span className="text-sm font-normal text-ink-400">({pendSeat?.length ?? 0}건)</span>
-        </h2>
-        {!pendSeat?.length && <p className="mt-2 text-sm text-ink-400">대기 중인 신청이 없어요.</p>}
-        <ul className="mt-3 space-y-2">
-          {pendSeat?.map((r) => (
-            <li
-              key={r.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-btn border border-ink-200 bg-white px-3.5 py-2.5"
-            >
-              <span className="flex min-w-0 items-center gap-2 text-[15px]">
-                <span className="shrink-0 rounded bg-brand-weak px-1.5 py-0.5 text-[12px] font-bold text-brand-strong">
-                  {studentById.get(r.studentId)?.name}
-                </span>
-                <span className="truncate text-ink-800">
-                  → <b>{requestWhen(r)} {r.targetGroup}모둠</b> {r.targetRole} 지킴이
-                </span>
-                {(() => {
-                  // 같은 자리를 먼저 신청한 친구가 있으면 순서를 알려 준다 (승인 순서가 곧 결과)
-                  const earlier = pendSeat.find(
-                    (x) =>
-                      x.id !== r.id &&
-                      x.week === r.week &&
-                      x.date === r.date &&
-                      x.targetGroup === r.targetGroup &&
-                      x.targetRole === r.targetRole &&
-                      x.createdAt < r.createdAt
-                  );
-                  return earlier ? (
-                    <span className="shrink-0 rounded bg-warn-weak px-1.5 py-0.5 text-[11px] font-bold text-warn">
-                      ⚠️ 같은 자리 먼저 신청: {studentById.get(earlier.studentId)?.name}
-                    </span>
-                  ) : null;
-                })()}
-              </span>
-              <span className="flex gap-1.5">
-                <button
-                  onClick={() =>
-                    void (async () => {
-                      try {
-                        const occ = await findOccupant(r.week, r.targetGroup, r.targetRole, r.date);
-                        // 🈳 빈 역할(4명 모둠의 공석)은 맞바꿀 상대가 없다 — 승인하면 실버만
-                        // 빠지고 자리는 그대로이므로 승인 자체를 막는다 (2026-08-19).
-                        if (occ == null) {
-                          toast(
-                            `🈳 ${r.targetGroup}모둠 ${r.targetRole} 자리는 비어 있어요 — 맞바꿀 친구가 없어 승인할 수 없습니다. 반려해주세요.`,
-                            "warn"
-                          );
-                          return;
-                        }
-                        const cost = r.date ? (settings!.seatDayCost ?? 5) : settings!.seatChangeCost;
-                        const done = await decideSeat(r, true, occ ?? undefined, cost);
-                        toast(
-                          done
-                            ? `✅ 승인${r.date ? ` (${requestWhen(r)})` : ""}: ${studentById.get(r.studentId)?.name} ↔ ${occ ? studentById.get(occ)?.name : "빈자리"} 교환 · 실버 ${cost}개 차감`
-                            : "이미 처리된 신청이에요."
-                        );
-                      } catch (e) {
-                        toast(`⚠️ ${e instanceof Error ? e.message : "승인 실패"}`, "error");
-                      }
-                    })()
-                  }
-                  className="press rounded-btn bg-success px-4 py-2 text-sm font-bold text-white"
-                >
-                  승인(자리 교환)
-                </button>
-                <button
-                  onClick={() =>
-                    void decideSeat(r, false).then(
-                      () => toast("반려 처리했어요."),
-                      (e: Error) => toast(`⚠️ ${e.message}`, "error")
-                    )
-                  }
-                  className="press rounded-btn border border-danger/40 bg-white px-4 py-2 text-sm font-bold text-danger"
-                >
-                  반려
-                </button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      )}
+      <SeatApprovePanel id="panel-seat-approve" />
 
       </div>
       {/* 종회 루틴: ① 순위 저장 → ② 집계 실행 */}
       <div className="space-y-4">
 
       {/* 오늘의 모둠 순위(1~5위) 선정 */}
-      <section className="rounded-card border border-ink-200 bg-white p-4 shadow-card">
+      <section id="today-rank" className="rounded-card border border-ink-200 bg-white p-4 shadow-card">
         <h2 className="text-lg font-bold">👑 오늘의 모둠 순위</h2>
         <p className="mt-1 text-xs text-ink-600">
           잘한 순서대로 눌러주세요 (1위→5위) — 순위대로 5·4·3·2·1점, <b>1위는 +1점 더</b>.
@@ -720,7 +633,7 @@ function TeacherPage() {
       </section>
 
       {/* 일일 집계 */}
-      <section className="rounded-card border border-ink-200 bg-white p-4 shadow-card">
+      <section id="today-aggregate" className="rounded-card border border-ink-200 bg-white p-4 shadow-card">
         <h2 className="text-lg font-bold">📊 일일 평가 집계</h2>
         <p className="mt-1 text-xs text-ink-600">
           평가·MVP·칭찬을 모아 <b>오늘 점수를 계산</b>해요. 종회 때 1번 — 다시 눌러도
@@ -756,11 +669,13 @@ function TeacherPage() {
       </div>
 
       {/* 오늘 제출 현황 — 집계 전 원시 데이터 확인 (저장되고 있는지 즉시 확인) */}
-      <TodaySubmissionsPanel date={date} />
+      <div id="today-submit">
+        <TodaySubmissionsPanel date={date} />
+      </div>
 
       {/* 칭찬 점검 — 매일 필수는 아니고, 복붙·무관 칭찬을 지울 때만. 그래서 집계 아래로 내렸다.
           (예전엔 제출현황과 집계 사이에 있어 매일 스크롤로 지나쳐야 했음 — 사용자 지적) */}
-      <details className="rounded-card border border-ink-200 bg-white shadow-card">
+      <details id="today-compliment" className="rounded-card border border-ink-200 bg-white shadow-card">
         <summary className="cursor-pointer list-none px-4 py-3 text-lg font-bold">
           🧹 칭찬 점검 <span className="text-xs font-normal text-ink-400">— 눌러서 펼치기 (필요할 때만)</span>
         </summary>
@@ -774,14 +689,14 @@ function TeacherPage() {
       {tTab === "settings" && (
         <SideSections
           sections={[
-            { key: "rules", label: "운영 규칙", desc: "점수·상점 시간·잠금·우체통·공휴일" },
+            { key: "rules", label: "운영 규칙", desc: "순위 점수·회장·잠금·우체통·테마·신청 시간·공휴일" },
             { key: "eval", label: "평가 기준", desc: "부서장 O/X 미션" },
             { key: "notice", label: "배너·문구·메뉴", desc: "학급 목표·바로가기·문구·메뉴 이름" },
             { key: "accounts", label: "학생 계정", desc: "비밀번호 초기화·전학·전출" },
-            { key: "seats", label: "자리 직접 바꾸기", desc: "하루만 / 이번 기 내내" },
-            { key: "export", label: "인쇄·내보내기", desc: "감상문집·CSV·헌법 인쇄" },
+            { key: "seats", label: "자리 직접 바꾸기", desc: "생활 › 자리로 옮겼어요" },
+            { key: "export", label: "인쇄·내보내기", desc: "CSV·헌법 인쇄" },
             { key: "backup", label: "백업·점검", desc: "전체 백업·코인 대사" },
-            { key: "etc", label: "기타", desc: "거북이 이벤트·샘플 데이터" },
+            { key: "etc", label: "샘플 데이터", desc: "연습용 데이터 넣기·지우기" },
           ]}
           active={setSec}
           onChange={setSetSec}
@@ -789,57 +704,11 @@ function TeacherPage() {
           {setSec === "rules" && (
       <Card title="⚙️ 점수 설정" desc="버튼으로 조절하고, 학생 화면 미리보기로 바로 확인하세요.">
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <RankPointsEditor value={dRank ?? settings.rankPoints} onChange={setDRank} />
+          <div id="set-rank">
+            <RankPointsEditor value={dRank ?? settings.rankPoints} onChange={setDRank} />
+          </div>
           <div className="space-y-3">
-            <div className="flex items-center justify-between rounded-card bg-ink-50 p-4">
-              <span className="text-sm font-bold text-ink-800">🐢 주간 의무 권수</span>
-              <NumberStepper
-                value={dQuota ?? settings.weeklyReadingQuota}
-                min={0}
-                max={20}
-                onChange={setDQuota}
-              />
-            </div>
-            {/* 감상문 정식 등록 최소 글자 수 — 설정 문서엔 있었는데 고칠 화면이 없었다 (사용자 2026-12 "글자수 조절 어디서 했지?") */}
-            <div className="flex items-center justify-between rounded-card bg-ink-50 p-4">
-              <span className="text-sm font-bold text-ink-800">
-                📝 감상문 최소 글자 수
-                <span className="block text-[10px] font-normal text-ink-500">칸을 합친 글자 수 · 이보다 짧으면 임시저장만</span>
-              </span>
-              <select
-                value={dCharLimit ?? settings.readingCharLimit}
-                onChange={(e) => setDCharLimit(Number(e.target.value))}
-                className="rounded-btn border border-ink-300 bg-white px-3 py-2 text-sm font-bold"
-                aria-label="감상문 최소 글자 수"
-              >
-                {[...new Set([300, 400, 500, 600, 700, 800, 900, 1000, 1200, 1500, settings.readingCharLimit])]
-                  .sort((a, b) => a - b)
-                  .map((n) => (
-                    <option key={n} value={n}>
-                      {n}자
-                    </option>
-                  ))}
-              </select>
-            </div>
-            <div className="flex items-center justify-between rounded-card bg-ink-50 p-4">
-              <span className="text-sm font-bold text-ink-800">🎫 자리 변경 비용(실버) · 2주</span>
-              <NumberStepper
-                value={dSeat ?? settings.seatChangeCost}
-                min={0}
-                max={20}
-                onChange={setDSeat}
-              />
-            </div>
-            <div className="flex items-center justify-between rounded-card bg-ink-50 p-4">
-              <span className="text-sm font-bold text-ink-800">📅 하루 자리 바꾸기 비용(실버)</span>
-              <NumberStepper
-                value={dSeatDay ?? settings.seatDayCost ?? 5}
-                min={0}
-                max={20}
-                onChange={setDSeatDay}
-              />
-            </div>
-            <div className="flex items-center justify-between rounded-card bg-ink-50 p-4">
+            <div id="set-president" className="flex items-center justify-between rounded-card bg-ink-50 p-4">
               <span className="text-sm font-bold text-ink-800">
                 🥇 학급 회장 <span className="block text-[10px] font-normal text-ink-500">골드토큰 사용 신청 권한</span>
               </span>
@@ -856,11 +725,15 @@ function TeacherPage() {
                 ))}
               </select>
             </div>
+            {/* 독서·자리 숫자는 그 주제 화면으로 옮겼다 (2026-12 주제별 정리) — 옛 자리엔 가는 길만 */}
+            <MovedNote what="주간 의무 권수 · 감상문 최소 글자 수" where="독서 › 관리" href="/reading?v=manage&s=rules" />
+            <MovedNote what="자리 신청 비용 (2주 · 하루)" where="생활 › 자리" href="/seats#seat-cost" />
           </div>
 
           {/* 🔒 학생 사용 잠금 — 방학 등 '혹시 모를' 기간에 상점·자리 신청을 즉시 막는 마스터 스위치.
               날짜 기반 방학·공휴일 설정과 별개이며, 거북이 독서·투표·칭찬은 잠기지 않는다. */}
           <div
+            id="set-lock"
             className={`rounded-card p-4 sm:col-span-2 ${
               settings.usageLocked ? "bg-rose-50 ring-1 ring-rose-200" : "bg-ink-50"
             }`}
@@ -883,7 +756,7 @@ function TeacherPage() {
             </p>
             {/* 💌 우체통은 재화와 무관해서 상점 잠금과 분리한다 —
                 방학에 상점만 잠그고 편지는 열어둘 수 있어야 한다 */}
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-ink-200/70 pt-3">
+            <div id="set-letters" className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-ink-200/70 pt-3">
               <span className="text-sm font-bold text-ink-800">💌 비밀 우체통 (학생끼리 편지)</span>
               <button
                 onClick={() => void toggleLetters()}
@@ -902,7 +775,7 @@ function TeacherPage() {
               <b> 선생님 편지는 언제나</b> 보낼 수 있어요).
             </p>
             {/* 🎨 화면 테마 — 반 전체 분위기 바꾸기 (점수·기능은 그대로) */}
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-ink-200/70 pt-3">
+            <div id="set-theme" className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-ink-200/70 pt-3">
               <span className="text-sm font-bold text-ink-800">🎨 화면 테마</span>
               <div className="flex gap-1.5">
                 {(
@@ -949,7 +822,7 @@ function TeacherPage() {
           </div>
 
           {/* 토큰 신청 가능 시간대 — 아침 신청 러시 방지 */}
-          <div className="rounded-card bg-ink-50 p-4 sm:col-span-2">
+          <div id="set-window" className="rounded-card bg-ink-50 p-4 sm:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-bold text-ink-800">🕓 토큰 신청 가능 시간</span>
               <span className="rounded-full bg-brand-weak px-2.5 py-0.5 text-xs font-bold text-brand-strong">
@@ -985,7 +858,7 @@ function TeacherPage() {
           </div>
 
           {/* 공휴일·재량휴업일 — 주말과 함께 모둠 평가·칭찬이 잠기는 날 */}
-          <div className="rounded-card bg-ink-50 p-4 sm:col-span-2">
+          <div id="set-holidays" className="rounded-card bg-ink-50 p-4 sm:col-span-2">
             <span className="text-sm font-bold text-ink-800">🏖️ 공휴일·재량휴업일</span>
             <p className="mt-1 text-xs text-ink-600">
               이 날짜(+주말)엔 학생 화면의 부서장 평가·칭찬이 잠겨요. 한 줄에 하나씩
@@ -1017,9 +890,15 @@ function TeacherPage() {
           {setSec === "notice" && (
             <>
               <BannerEditor />
-              <LinksEditor />
-              <UiTextPanel />
-              <TabConfigPanel />
+              <div id="set-links">
+                <LinksEditor />
+              </div>
+              <div id="set-uitext">
+                <UiTextPanel />
+              </div>
+              <div id="set-tabs">
+                <TabConfigPanel />
+              </div>
             </>
           )}
           {setSec === "accounts" && (
@@ -1027,28 +906,38 @@ function TeacherPage() {
               <div id="panel-password">
                 <PasswordResetPanel />
               </div>
-              <TransferPanel />
+              <div id="set-transfer">
+                <TransferPanel />
+              </div>
             </>
           )}
-          {setSec === "seats" && <SeatSwapPanel />}
+          {setSec === "seats" && (
+            <MovedNote what="자리 직접 바꾸기 (하루만 / 이번 기 / 다음 기)" where="생활 › 자리" href="/seats#seat-swap" />
+          )}
           {setSec === "export" && (
             <>
-              <BookletExportPanel />
+              <MovedNote what="감상문 모음집 (출판용)" where="독서 › 관리" href="/reading?v=manage&s=print" />
               <div className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">
-                <CsvExportPanel />
-                <StudyPrintPanel />
+                <div id="set-csv">
+                  <CsvExportPanel />
+                </div>
+                <div id="set-print">
+                  <StudyPrintPanel />
+                </div>
               </div>
             </>
           )}
           {setSec === "backup" && (
             <div className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">
               <BackupPanel />
-              <CoinAuditPanel />
+              <div id="set-audit">
+                <CoinAuditPanel />
+              </div>
             </div>
           )}
           {setSec === "etc" && (
             <>
-              <TurtleEventPanel />
+              <MovedNote what="거북이 응원 이벤트" where="독서 › 관리" href="/reading?v=manage&s=event" />
               <SampleDataPanel date={date} />
               {/* 베타 테스트 초기화 — 베타 기간에만 노출 (개학 후 실데이터 보호) */}
               {todayKST() <= BETA_END && <BetaResetPanel />}

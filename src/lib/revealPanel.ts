@@ -6,9 +6,10 @@
 export function revealPanel(id: string, tries = 0): void {
   if (typeof document === "undefined") return;
   const el = document.getElementById(id);
-  // 탭 전환 직후엔 아직 렌더 전일 수 있다 — 다음 프레임에 몇 번 다시 시도
+  // 탭 전환 직후엔 아직 렌더 전일 수 있다 — 다음 프레임에 다시 시도.
+  // 찾기 칸은 다른 화면으로 넘어가며 부르므로(화면 코드·설정을 불러오는 동안) 2초쯤 기다린다 (예전 20프레임 ≈ 0.3초).
   if (!el) {
-    if (tries < 20) requestAnimationFrame(() => revealPanel(id, tries + 1));
+    if (tries < 120) requestAnimationFrame(() => revealPanel(id, tries + 1));
     return;
   }
   for (let p = el.parentElement; p; p = p.parentElement)
@@ -16,4 +17,12 @@ export function revealPanel(id: string, tries = 0): void {
   el.scrollIntoView({ behavior: "smooth", block: "center" });
   el.classList.add("reveal-flash");
   window.setTimeout(() => el.classList.remove("reveal-flash"), 2200);
+}
+
+/** 주소의 #칸 을 그 칸까지 데려다준다 — 화면이 처음 열릴 때 한 번 (새로고침·즐겨찾기로 들어온 경우) */
+export function revealHashOnMount(): () => void {
+  const id = typeof window === "undefined" ? "" : window.location.hash.replace(/^#/, "");
+  if (!id) return () => {};
+  const t = requestAnimationFrame(() => revealPanel(id));
+  return () => cancelAnimationFrame(t);
 }

@@ -17,6 +17,7 @@ import PasswordSheet from "@/components/PasswordSheet";
 import Icon from "@/components/shell/Icon";
 import { TimerWatcher } from "@/components/tools/ToolsShell";
 import FloatingWidgets from "@/components/tools/FloatingWidgets";
+import QuickFind, { FindButton, FindField } from "@/components/shell/QuickFind";
 
 const noop = () => () => {};
 const useMounted = () => useSyncExternalStore(noop, () => true, () => false);
@@ -48,6 +49,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <TimerWatcher />
           </Suspense>
           <FloatingWidgets />
+          {/* 🔎 찾기 창 — 이름으로 화면·설정 칸까지 (Ctrl+K) */}
+          <QuickFind />
         </>
       )}
       <Suspense fallback={<aside className="hidden w-60 shrink-0 md:block" />}>
@@ -78,13 +81,17 @@ function Sidebar() {
   const unseen = useUnseenCount(role === "teacher");
   return (
     <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-ink-200 bg-ink-50/60 md:flex">
-      <Link href={role === "teacher" ? "/teacher" : "/"} className="flex items-center gap-2.5 px-5 pb-4 pt-6">
-        <span className="grid h-8 w-8 place-items-center rounded-[9px] bg-ink-900 text-[14px] font-bold text-white">학</span>
-        <span className="leading-tight">
-          <span className="block text-[15px] font-bold tracking-tight text-ink-900">학급 자치</span>
-          <span className="block text-[11.5px] text-ink-500">5학년 2학기</span>
-        </span>
-      </Link>
+      <div className="flex items-center justify-between gap-2 pb-4 pl-5 pr-3 pt-6">
+        <Link href={role === "teacher" ? "/teacher" : "/"} className="flex min-w-0 items-center gap-2.5">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-ink-900 text-[14px] font-bold text-white">학</span>
+          <span className="leading-tight">
+            <span className="block text-[15px] font-bold tracking-tight text-ink-900">학급 자치</span>
+            <span className="block text-[11.5px] text-ink-500">5학년 2학기</span>
+          </span>
+        </Link>
+        {/* 🔎 찾기 — 이름으로 화면·설정 칸까지 (선생님만, Ctrl+K) */}
+        {role === "teacher" && <FindField />}
+      </div>
       <nav aria-label="주 메뉴" className="flex-1 overflow-y-auto px-3 pb-4">
         <ul className="space-y-0.5">
           {groups.map((g, i) => {
@@ -279,11 +286,14 @@ function MobileTop() {
         <span className="grid h-7 w-7 place-items-center rounded-[8px] bg-ink-900 text-[12px] font-bold text-white">학</span>
         <span className="text-[15px] font-bold tracking-tight text-ink-900">학급 자치</span>
       </Link>
-      <button onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label="내 계정" className="press grid h-9 w-9 place-items-center rounded-full hover:bg-ink-200">
-        <span className="grid h-7 w-7 place-items-center rounded-full bg-ink-200 text-[11px] font-bold text-ink-800">
-          <MyInitial />
-        </span>
-      </button>
+      <span className="flex items-center gap-0.5">
+        {role === "teacher" && <FindButton />}
+        <button onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label="내 계정" className="press grid h-9 w-9 place-items-center rounded-full hover:bg-ink-200">
+          <span className="grid h-7 w-7 place-items-center rounded-full bg-ink-200 text-[11px] font-bold text-ink-800">
+            <MyInitial />
+          </span>
+        </button>
+      </span>
       {open && (
         <>
           <button aria-label="닫기" className="fixed inset-0 z-30 cursor-default" onClick={() => setOpen(false)} />
