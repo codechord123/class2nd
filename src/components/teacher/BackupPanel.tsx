@@ -77,7 +77,7 @@ export default function BackupPanel() {
         ? { ok: true, text: `오늘 자동 백업: 이 기기에 저장했어요${hm(marker.at)} · 문서 ${marker.docCount ?? "?"}개` }
         : {
             ok: false,
-            text: `오늘 자동 백업: 다른 기기(${marker.device ?? "기기"})에 저장했어요${hm(marker.at)} — 이 기기에는 오늘 것이 없어요. 필요하면 아래 ‘지금 백업 파일 내려받기’.`,
+            text: `오늘 자동 백업: 다른 기기${marker.device ? `(${marker.device})` : ""}에 저장했어요${hm(marker.at)} — 이 기기에는 오늘 것이 없어요. 필요하면 아래 ‘지금 백업 파일 내려받기’.`,
           }
       : { ok: false, text: "오늘 자동 백업은 아직이에요 — 선생님 화면을 처음 여는 기기가 맡아요." };
 

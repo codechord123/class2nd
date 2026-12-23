@@ -267,7 +267,8 @@ function deviceLabel(): string {
   if (/Windows/.test(ua)) return "윈도우 컴퓨터";
   if (/CrOS/.test(ua)) return "크롬북";
   if (/Macintosh|Mac OS X/.test(ua)) return "맥";
-  return "다른 기기";
+  if (/Linux/.test(ua)) return "리눅스 컴퓨터";
+  return ""; // 모르는 기기 — 안내에선 종류를 빼고 '다른 기기'라고만 한다
 }
 export function backupDeviceId(): string {
   try {
