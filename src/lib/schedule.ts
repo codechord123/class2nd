@@ -28,6 +28,10 @@ export const FIRST_SCHOOL_DAY = "2026-08-18";
  *  학년이 바뀌면 이 두 값만 고치면 된다. */
 export const READING_START = "2026-03-02"; // 1학기 개학
 export const READING_DEADLINE = "2027-01-08"; // 방학식(2학기 마지막 등교일)
+/** 방학식 = 2학기 마지막 등교일 — 학기말 마무리(lib/query/wrapup)·D-day 표시가 쓴다 */
+export const SEMESTER_LAST_DAY = READING_DEADLINE;
+/** 마지막 기(세션) 번호 — 21주짜리 자리표에서 11기 */
+export const LAST_PERIOD = schedules.meta.periods;
 
 /** 오늘 날짜 기준 현재 주차 (1~21로 클램프). 개학 전이면 1. */
 export function currentWeekNum(now: Date = new Date()): number {

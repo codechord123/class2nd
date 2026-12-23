@@ -15,6 +15,8 @@ import LetterPanel from "@/components/teacher/LetterPanel";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import { peekLetterIntent } from "@/lib/letterIntent";
 import NotificationBoard from "@/components/teacher/NotificationBoard";
+import WrapupPanel from "@/components/teacher/WrapupPanel";
+import { wrapupSeason } from "@/lib/query/wrapup";
 import { useInbox, useMarkInboxSeen } from "@/lib/query/inbox";
 import { useAllLetters } from "@/lib/query/letters";
 import { useSettings } from "@/lib/query/settings";
@@ -39,10 +41,12 @@ function InboxPage() {
     if (hashLetters) window.history.replaceState(null, "", "/inbox?v=letters");
   }, [hashLetters]);
   const [left, setLeft] = useState(false); // 옛 #letters 로 와서 '처리할 일'을 누른 뒤
-  const tab: "feed" | "letters" = vParam === "letters" || (hashLetters && !left && vParam == null) ? "letters" : "feed";
-  const setTab = (k: "feed" | "letters") => {
+  type Tab = "feed" | "letters" | "wrapup"; // wrapup = 🎒 학기말 마무리 (방학식 3주 전부터 2주 뒤까지만 탭이 보인다 — 주소로는 언제든)
+  const tab: Tab =
+    vParam === "wrapup" ? "wrapup" : vParam === "letters" || (hashLetters && !left && vParam == null) ? "letters" : "feed";
+  const setTab = (k: Tab) => {
     setLeft(true);
-    window.history.pushState(null, "", k === "letters" ? "/inbox?v=letters" : "/inbox");
+    window.history.pushState(null, "", k === "feed" ? "/inbox" : `/inbox?v=${k}`);
   };
   if (role !== "teacher")
     return (
@@ -54,13 +58,14 @@ function InboxPage() {
     <div className="space-y-4">
       <SegmentedControl
         tabs={[
-          { key: "feed", label: "처리할 일" },
-          { key: "letters", label: "편지함" },
+          { key: "feed" as Tab, label: "처리할 일" },
+          { key: "letters" as Tab, label: "편지함" },
+          ...(wrapupSeason() || tab === "wrapup" ? [{ key: "wrapup" as Tab, label: "학기말" }] : []),
         ]}
         active={tab}
         onChange={setTab}
       />
-      {tab === "feed" ? <Feed /> : <Letters />}
+      {tab === "feed" ? <Feed /> : tab === "letters" ? <Letters /> : <WrapupPanel />}
     </div>
   );
 }

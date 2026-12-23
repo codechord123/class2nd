@@ -38,6 +38,7 @@ export const FIND_ENTRIES: FindEntry[] = [
   // ── 선생님 › 할 일 ──
   { label: "처리할 일", nav: "/inbox", href: "/inbox", keys: "알림 알림함 신청 대기 승인 건의 상점 종" },
   { label: "편지함", nav: "/inbox", sub: ["편지함"], href: "/inbox?v=letters", keys: "편지 쓰기 보내기 받은 편지 태그 우체통 읽음" },
+  { label: "학기말 마무리", nav: "/inbox", sub: ["학기말"], href: "/inbox?v=wrapup", keys: "방학식 학기말 체크리스트 마무리 종업식 마지막 정산 내년 준비 할 일 목록" },
 
   // ── 선생님 › 오늘 운영 ──
   { label: "출결", nav: T, href: `${T}#today-attend`, keys: "결석 출석 조퇴 안 온 학생" },

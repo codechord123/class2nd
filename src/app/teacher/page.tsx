@@ -59,6 +59,8 @@ import TeacherLogPanel from "@/components/teacher/TeacherLogPanel";
 import MoodPanel from "@/components/teacher/MoodPanel";
 import { revealPanel } from "@/lib/revealPanel";
 import { goHref } from "@/lib/goHref";
+import { WrapupStrip } from "@/components/teacher/WrapupPanel";
+import { wrapupSeason } from "@/lib/query/wrapup";
 import { requestWindowLabel } from "@/lib/requestWindow";
 import { useFeedback } from "@/components/ui/Feedback";
 import { SEMESTER_START, TOTAL_WEEKS } from "@/lib/schedule";
@@ -519,6 +521,8 @@ function TeacherPage() {
       )}
 
       {tTab === "today" && (<>
+      {/* 🎒 학기말 마무리 — 방학식 3주 전부터 2주 뒤까지만 한 줄 (할 일 › 학기말로) */}
+      {wrapupSeason() && <WrapupStrip />}
       {/* 📋 오늘 할 일 — 흩어진 대기 항목 한 줄 요약 + 규칙 미게시·순위 미선정 경고 */}
       <TodayBriefing
         onGo={(t, anchor) => {
