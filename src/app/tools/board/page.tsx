@@ -15,6 +15,8 @@ import {
   sanitizeBoardHtml,
   useBoardData,
   useBoardIndex,
+  useBoardTexts,
+  snippetOf,
   useBoardOps,
   type BoardBg,
   type BoardData,
@@ -86,9 +88,16 @@ function BoardList() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [name, setName] = useState("");
   const all = useMemo(() => Object.entries(index ?? {}).sort((a, b) => b[1].updatedAt - a[1].updatedAt), [index]);
+  // 🔎 이름·내용 찾기 (사용자 2026-12: "칠판에 … 입력했던 것 같은데 못찾겠네") — 이름은 바로, 내용은 두 글자부터
+  //   칠판 글자 모음(문서 1건, 5분 캐시)을 읽어 찾는다. 펜으로 쓴 글씨는 그림이라 못 찾는다.
+  const [q, setQ] = useState("");
+  const qn = q.replace(/\s/g, "").toLowerCase();
+  const texts = useBoardTexts(qn.length >= 2);
+  const snipOf = (bid: string) => (qn.length >= 2 && texts.data ? snippetOf(texts.data.texts[bid] ?? "", q, 12, 40) : null);
+  const hit = (bid: string, m: BoardMeta) => !qn || m.title.replace(/\s/g, "").toLowerCase().includes(qn) || !!snipOf(bid);
   // ★ 자주 쓰는 칠판(아침 안내·규칙 등)은 위 칸에 따로 — 날마다 쌓이는 칠판에 묻히지 않게 (사용자 2026-11)
-  const pinned = useMemo(() => all.filter(([, m]) => m.pinned).sort((a, b) => a[1].title.localeCompare(b[1].title, "ko")), [all]);
-  const recent = useMemo(() => all.filter(([, m]) => !m.pinned), [all]);
+  const pinned = all.filter(([bid, m]) => m.pinned && hit(bid, m)).sort((a, b) => a[1].title.localeCompare(b[1].title, "ko"));
+  const recent = all.filter(([bid, m]) => !m.pinned && hit(bid, m));
 
   const today = () => {
     const d = new Date();
@@ -152,6 +161,16 @@ function BoardList() {
           <button onClick={() => go(bid)} className="min-w-0 text-left" title={isPinned ? "원본 열어서 고치기" : "열기"}>
             <p className="truncate text-[14px] font-bold text-ink-900">{m.title || "제목 없는 칠판"}</p>
             <p className="text-[12px] text-ink-500">{isPinned ? "원본 고치기" : fmtDate(m.updatedAt)}</p>
+            {(() => {
+              const sn = snipOf(bid); // 내용에서 찾았으면 그 둘레를 보여 준다
+              return sn ? (
+                <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-ink-600">
+                  {sn.pre}
+                  <mark className="rounded-[3px] bg-warn-weak px-0.5 font-bold text-ink-900">{sn.hit}</mark>
+                  {sn.post}
+                </p>
+              ) : null;
+            })()}
           </button>
           <div className="flex shrink-0 opacity-60 transition-opacity group-hover:opacity-100">
             <IconBtn
@@ -211,14 +230,36 @@ function BoardList() {
           <h2 className="text-[22px] font-bold tracking-tight text-ink-900">칠판</h2>
           <p className="text-[13px] text-ink-500">쓰는 대로 저장돼요 · {all.length}개</p>
         </div>
-        <button
-          onClick={() => void create()}
-          disabled={busy}
-          className="press h-10 rounded-full bg-ink-900 px-5 text-sm font-bold text-white disabled:opacity-40"
-        >
-          + 새 칠판
-        </button>
+        <div className="flex min-w-0 items-center gap-2">
+          {all.length > 0 && (
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="이름·내용 찾기"
+              aria-label="칠판 이름·내용 찾기"
+              className="h-10 w-36 min-w-0 rounded-full border border-ink-200 bg-white px-4 text-[14px] sm:w-56"
+            />
+          )}
+          <button
+            onClick={() => void create()}
+            disabled={busy}
+            className="press h-10 shrink-0 rounded-full bg-ink-900 px-5 text-sm font-bold text-white disabled:opacity-40"
+          >
+            + 새 칠판
+          </button>
+        </div>
       </div>
+      {qn && (
+        <p className="-mt-3 text-[12.5px] text-ink-500">
+          {qn.length < 2
+            ? "이름에서 찾는 중 — 두 글자부터 칠판에 쓴 내용에서도 찾아요."
+            : texts.isLoading
+              ? "칠판에 쓴 내용을 읽어 오는 중…"
+              : texts.isError
+                ? "내용을 읽지 못해 이름에서만 찾았어요."
+                : `‘${q.trim()}’ — ${pinned.length + recent.length}개 · 펜으로 쓴 글씨는 찾지 못해요.`}
+        </p>
+      )}
 
       {isLoading ? (
         <p className="py-10 text-center text-sm text-ink-400">불러오는 중…</p>
@@ -228,7 +269,8 @@ function BoardList() {
         </div>
       ) : (
         <>
-          <section className="space-y-3">
+          {/* 찾는 중엔 맞는 칠판이 있는 칸만 보여 준다 */}
+          <section className={`space-y-3 ${qn && !pinned.length ? "hidden" : ""}`}>
             <div>
               <h3 className="text-[15px] font-bold text-ink-900">★ 자주 쓰는 칠판</h3>
               <p className="text-[12.5px] text-ink-500">
@@ -250,7 +292,7 @@ function BoardList() {
                 {recent.map(([bid, m]) => tile(bid, m, false))}
               </div>
             ) : (
-              <p className="text-[13px] text-ink-400">아직 없어요</p>
+              <p className="text-[13px] text-ink-400">{qn ? (pinned.length ? "여기엔 없어요" : "맞는 칠판이 없어요") : "아직 없어요"}</p>
             )}
           </section>
         </>
@@ -277,7 +319,11 @@ function TemplateMenu({ currentId, currentTitle, beforeLeave }: { currentId: str
     .filter(([bid, m]) => !m.pinned && bid !== currentId)
     .sort((a, b) => b[1].updatedAt - a[1].updatedAt);
   const [q, setQ] = useState("");
-  const match = (t: string) => !q.trim() || t.replace(/\s/g, "").includes(q.replace(/\s/g, ""));
+  // 이름은 바로, 두 글자부터는 칠판에 쓴 내용에서도 (목록 화면과 같은 글자 모음 — 문서 1건, 5분 캐시)
+  const qn = q.replace(/\s/g, "").toLowerCase();
+  const texts = useBoardTexts(qn.length >= 2);
+  const match = (t: string, bid: string) =>
+    !qn || t.replace(/\s/g, "").toLowerCase().includes(qn) || (qn.length >= 2 && !!snippetOf(texts.data?.texts[bid] ?? "", q));
   const today = () => {
     const d = new Date();
     return `${d.getMonth() + 1}월 ${d.getDate()}일 (${"일월화수목금토"[d.getDay()]})`;
@@ -347,15 +393,15 @@ function TemplateMenu({ currentId, currentTitle, beforeLeave }: { currentId: str
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="칠판 이름 찾기"
+                placeholder="칠판 이름·내용 찾기"
                 className="h-9 w-full rounded-[8px] bg-ink-50 px-3 text-[13.5px] outline-none focus:bg-white focus:ring-2 focus:ring-ink-200"
               />
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
             <p className="px-4 pb-1 pt-2.5 text-[12px] font-bold text-ink-500">★ 자주 쓰는 칠판 — 새 칠판으로 열기 (원본은 그대로)</p>
-            {pinned.filter(([, m]) => match(m.title)).length ? (
+            {pinned.filter(([bid, m]) => match(m.title, bid)).length ? (
               <ul className="pb-1.5">
-                {pinned.filter(([, m]) => match(m.title)).map(([bid, m]) => (
+                {pinned.filter(([bid, m]) => match(m.title, bid)).map(([bid, m]) => (
                   <li key={bid}>
                     <button
                       onClick={() => void openTemplate(bid, m.title)}
@@ -377,9 +423,9 @@ function TemplateMenu({ currentId, currentTitle, beforeLeave }: { currentId: str
               <p className="px-4 pb-3 text-[13px] text-ink-400">{q ? "찾는 칠판이 없어요" : "아직 없어요 — 위 버튼으로 지금 칠판을 저장해 보세요"}</p>
             )}
             <p className="border-t border-ink-100 px-4 pb-1 pt-2.5 text-[12px] font-bold text-ink-500">다른 칠판 — 그대로 열기 (최근 순)</p>
-            {others.filter(([, m]) => match(m.title)).length ? (
+            {others.filter(([bid, m]) => match(m.title, bid)).length ? (
               <ul className="pb-1.5">
-                {others.filter(([, m]) => match(m.title)).map(([bid, m]) => (
+                {others.filter(([bid, m]) => match(m.title, bid)).map(([bid, m]) => (
                   <li key={bid}>
                     <button
                       onClick={() => void openBoard(bid)}

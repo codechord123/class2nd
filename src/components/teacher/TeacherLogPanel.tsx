@@ -2,6 +2,8 @@
 // 📔 담임 일지 — 쓰기 + 모아보기(태그·학생·기간·검색) + 상담용 인쇄.
 // 기록 도구는 마찰이 조금만 있어도 안 쓰게 된다 → 탭을 열면 바로 쓰기 칸이 보이고,
 // 태그·학생은 '선택'이라 본문만 적어도 저장된다.
+import { useSearchParams } from "next/navigation";
+import { teacherUrl } from "@/lib/navIndex";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { students, studentById } from "@/lib/roster";
@@ -126,17 +128,26 @@ export default function TeacherLogPanel() {
   // 게시판 규격 — 10/20개 페이지네이션 + 목록 위 모달 상세
   const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(1);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [pickedId, setSelectedId] = useState<string | null>(null);
+  // 찾기 창에서 오면 주소의 ?log=아이디 가 그 일지를 연다 — 닫을 땐 주소에서도 걷어 낸다(안 그러면 다시 열림)
+  const logParam = useSearchParams().get("log");
+  const selectedId = pickedId ?? logParam;
+  const closeSelected = () => {
+    setSelectedId(null);
+    if (logParam) window.history.replaceState(null, "", teacherUrl("log"));
+  };
 
   // 상세 모달 Escape 닫기 — 게시판과 같은 조작감
   useEffect(() => {
     if (!selectedId) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSelectedId(null);
+      if (e.key !== "Escape") return;
+      setSelectedId(null);
+      if (logParam) window.history.replaceState(null, "", teacherUrl("log"));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selectedId]);
+  }, [selectedId, logParam]);
 
   const counts = useMemo(() => tagCounts(logs), [logs]);
   const shown = useMemo(
@@ -503,7 +514,7 @@ export default function TeacherLogPanel() {
         createPortal(
           <div
             className="fixed inset-0 z-50 flex items-center justify-center overscroll-contain bg-black/40 p-2 sm:p-6"
-            onClick={() => setSelectedId(null)}
+            onClick={closeSelected}
           >
             <div
               className="rise flex max-h-[94vh] w-full max-w-3xl flex-col overflow-y-auto rounded-card bg-white p-4 shadow-card sm:max-h-[92vh]"
@@ -532,7 +543,7 @@ export default function TeacherLogPanel() {
                   ))}
                 </div>
                 <button
-                  onClick={() => setSelectedId(null)}
+                  onClick={closeSelected}
                   className="press shrink-0 rounded-btn bg-ink-100 px-3 py-1.5 text-xs font-bold text-ink-600"
                 >
                   ✕ 닫기
@@ -602,7 +613,7 @@ export default function TeacherLogPanel() {
                         if (!ok) return;
                         await delLog(selected.id)
                           .then(() => {
-                            setSelectedId(null);
+                            closeSelected();
                             toast("삭제했어요.");
                           })
                           .catch((e) =>

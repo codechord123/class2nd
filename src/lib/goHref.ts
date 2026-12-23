@@ -6,11 +6,16 @@
 //   (/teacher?t=settings&s=seats 에서 → /teacher?t=students&v=award 가 안 됨). <Link>는 미리 받아 둬서 괜찮다.
 import { revealPanel } from "@/lib/revealPanel";
 
-export function goHref(router: { push: (href: string) => void }, href: string): void {
+export function goHref(router: { push: (href: string) => void }, href: string, opts: { reveal?: boolean } = {}): void {
   const u = new URL(href, window.location.origin);
   const want = u.pathname + u.search + u.hash;
+  // pushState·replaceState는 hashchange를 내지 않는다 — #으로 화면을 고르는 곳(칠판 /tools/board#id)이 따라오게 알려 준다
+  const ping = () => {
+    if (u.hash) window.dispatchEvent(new HashChangeEvent("hashchange"));
+  };
   if (u.pathname === window.location.pathname) {
     window.history.pushState(null, "", want);
+    ping();
   } else {
     router.push(want);
     let n = 0;
@@ -18,11 +23,13 @@ export function goHref(router: { push: (href: string) => void }, href: string): 
       if (window.location.pathname === u.pathname) {
         if (window.location.search !== u.search || window.location.hash !== u.hash)
           window.history.replaceState(null, "", want);
+        requestAnimationFrame(ping); // 도착한 화면이 듣기 시작한 뒤에
         return;
       }
       if (n++ < 300) requestAnimationFrame(fix); // 화면 코드를 받아 오는 동안 (길어도 5초쯤)
     };
     requestAnimationFrame(fix);
   }
-  if (u.hash) revealPanel(u.hash.slice(1)); // 그 칸이 그려질 때까지 기다렸다가 스크롤·강조
+  // 그 칸이 그려질 때까지 기다렸다가 스크롤·강조 (#이 칸 이름이 아닌 곳 — 칠판 id — 은 reveal: false)
+  if (u.hash && opts.reveal !== false) revealPanel(decodeURIComponent(u.hash.slice(1)));
 }

@@ -7,7 +7,7 @@
 //   · 칠판 목록  = classData/boards 문서 1개 (제목·작은 미리보기)
 //   · 칠판 내용  = classData/board-{id} — 열 때만 1회
 // 쓰기는 필드 경로(lists.{id}.done.{key})로 한 칸씩 → 다른 기기에서 바꾼 칸을 덮어쓰지 않는다.
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { deleteDoc, deleteField, doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 import { useCallback } from "react";
 import { db } from "@/lib/firebase";
@@ -238,17 +238,134 @@ export function sanitizeBoardHtml(html: string): string {
 const BI_KEY = ["boards"];
 const indexRef = () => doc(db(), "classData", "boards");
 const boardRef = (id: string) => doc(db(), "classData", `board-${id}`);
+const fetchIndex = async (): Promise<Record<string, BoardMeta>> => {
+  const snap = await getDoc(indexRef());
+  return (snap.exists() ? (snap.data().items as Record<string, BoardMeta> | undefined) : undefined) ?? {};
+};
 
 export function useBoardIndex(enabled: boolean) {
-  return useQuery({
-    queryKey: BI_KEY,
-    enabled,
-    queryFn: async (): Promise<Record<string, BoardMeta>> => {
-      const snap = await getDoc(indexRef());
-      return (snap.exists() ? (snap.data().items as Record<string, BoardMeta> | undefined) : undefined) ?? {};
+  return useQuery({ queryKey: BI_KEY, enabled, queryFn: fetchIndex, staleTime: 5 * 60 * 1000 });
+}
+
+// ── 🔎 칠판에 쓴 글 찾기 (사용자 2026-12: "칠판에 꿈끼 관련 내용을 입력했던 것 같은데 못찾겠네") ──
+// 칠판 글자만 모은 문서 하나 `classData/boardsText` { items: { 칠판id: { t: 글자, u: 그때의 updatedAt } } }.
+//   · 목록 문서(미리보기 그림 ~150KB)와 따로 둔다 — 목록이 1MB 문서 한도에 가까워지지 않게.
+//   · 쓰기: 글자가 바뀐 저장에만 +1 (펜만 고친 자동 저장은 건너뜀).
+//   · 읽기: 찾을 때 이 문서 1건(5분 캐시). 모음에 없거나 뒤처진 칠판만 그 칠판 문서를 읽어 채운다(자가 치유) —
+//     옛 칠판 30개는 처음 한 번 30건, 그 뒤로는 '글자 저장 뒤 펜만 고친 칠판' 수만큼(하루 0~몇 건).
+//   · 펜으로 쓴 글씨는 그림이라 찾지 못한다 (글자로 친 것만).
+export const BOARD_TEXT_MAX = 3000; // 칠판 하나에서 모으는 글자 수 (실제 최대 약 2,000자)
+interface BoardText {
+  t: string;
+  u: number;
+}
+const BT_KEY = ["boardsText"];
+const textRef = () => doc(db(), "classData", "boardsText");
+const lastText = new Map<string, string>(); // 이 기기가 이번에 모음에 적어 둔 글자 — 같으면 다시 쓰지 않는다
+
+/** 글 층 HTML → 줄바꿈을 살린 글자만 */
+export function boardPlainText(html: string): string {
+  if (!html) return "";
+  // 줄 = <br>, 그리고 <div>·<p>의 앞뒤 ("첫 줄<div>둘째 줄</div>"처럼 첫 줄 뒤에 닫는 태그가 없는 경우까지)
+  const lines = html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<(?=(?:div|p)[\s>])/gi, "\n<")
+    .replace(/<\/(div|p)>/gi, "\n");
+  const text =
+    typeof DOMParser !== "undefined"
+      ? (new DOMParser().parseFromString(lines, "text/html").body.textContent ?? "")
+      : lines.replace(/<[^>]+>/g, "");
+  return text
+    .replace(/\u200b/g, "")
+    .replace(/[ \t\u00a0]+/g, " ")
+    .replace(/ ?\n ?/g, "\n")
+    .replace(/\n{2,}/g, "\n")
+    .trim()
+    .slice(0, BOARD_TEXT_MAX);
+}
+
+/** 글자 모음에 한 칠판 적기 — 실패해도 칠판 저장은 성공으로 둔다 (찾을 때 다시 채워진다) */
+async function putBoardText(qc: QueryClient, id: string, t: string, u: number) {
+  try {
+    await setDoc(textRef(), { items: { [id]: { t, u } } }, { merge: true });
+    lastText.set(id, t);
+    qc.setQueryData<Record<string, BoardText>>(BT_KEY, (old) => (old ? { ...old, [id]: { t, u } } : old));
+  } catch {}
+}
+
+/** 🔎 찾기 재료 — 칠판 목록 + 칠판별 글자. 모음에 없거나 뒤처진 칠판은 여기서 채운다 */
+export async function fetchBoardTexts(
+  qc: QueryClient
+): Promise<{ index: Record<string, BoardMeta>; texts: Record<string, string> }> {
+  const index = await qc.fetchQuery({ queryKey: BI_KEY, queryFn: fetchIndex, staleTime: 5 * 60 * 1000 });
+  const stored = await qc.fetchQuery({
+    queryKey: BT_KEY,
+    queryFn: async (): Promise<Record<string, BoardText>> => {
+      const snap = await getDoc(textRef());
+      return (snap.exists() ? (snap.data().items as Record<string, BoardText> | undefined) : undefined) ?? {};
     },
     staleTime: 5 * 60 * 1000,
   });
+  const need = Object.entries(index)
+    .filter(([id, m]) => !stored[id] || (stored[id].u < m.updatedAt && !lastText.has(id)))
+    .map(([id]) => id);
+  let all = stored;
+  if (need.length) {
+    const patch: Record<string, BoardText> = {};
+    await Promise.all(
+      need.map(async (id) => {
+        const snap = await getDoc(boardRef(id));
+        const d = snap.exists() ? snap.data() : null;
+        // 내용 문서가 없는 목록 줄도 빈 글자로 적어 둔다 — 찾을 때마다 다시 읽지 않게
+        patch[id] = {
+          t: boardPlainText(typeof d?.html === "string" ? d.html : ""),
+          u: Math.max(index[id].updatedAt, typeof d?.updatedAt === "number" ? d.updatedAt : 0),
+        };
+      })
+    );
+    all = { ...stored, ...patch };
+    qc.setQueryData(BT_KEY, all);
+    await setDoc(textRef(), { items: patch }, { merge: true }).catch(() => {}); // 못 적어도 이번 찾기는 된다
+  }
+  const texts: Record<string, string> = {};
+  for (const id of Object.keys(index)) texts[id] = all[id]?.t ?? "";
+  return { index, texts };
+}
+
+/** 칠판 목록의 '이름·내용 찾기' — 두 글자 넘게 쳤을 때만 켠다 */
+export function useBoardTexts(enabled: boolean) {
+  const qc = useQueryClient();
+  return useQuery({
+    queryKey: ["boardTextsReady"],
+    enabled,
+    queryFn: () => fetchBoardTexts(qc),
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+/** 띄어쓰기·대소문자를 무시하고 찾아 그 둘레를 잘라 준다 (없으면 null) */
+export function snippetOf(text: string, query: string, before = 24, after = 56): { pre: string; hit: string; post: string } | null {
+  const q = query.toLowerCase().replace(/\s/g, "");
+  if (!q || !text) return null;
+  let norm = "";
+  const at: number[] = []; // norm의 글자 → 원문 위치
+  for (let i = 0; i < text.length; i++) {
+    if (/\s/.test(text[i])) continue;
+    norm += text[i].toLowerCase();
+    at.push(i);
+  }
+  const k = norm.indexOf(q);
+  if (k < 0) return null;
+  const a = at[k];
+  const b = at[k + q.length - 1] + 1;
+  const flat = (x: string) => x.replace(/\s+/g, " ");
+  const from = Math.max(0, a - before);
+  const to = Math.min(text.length, b + after);
+  return {
+    pre: (from > 0 ? "…" : "") + flat(text.slice(from, a)),
+    hit: flat(text.slice(a, b)),
+    post: flat(text.slice(b, to)) + (to < text.length ? "…" : ""),
+  };
 }
 
 export function useBoardData(id: string | null) {
@@ -294,6 +411,7 @@ export function useBoardOps() {
       await setDoc(indexRef(), { items: { [id]: meta } }, { merge: true });
       setMeta(id, meta);
       qc.setQueryData(["board", id], data);
+      lastText.set(id, ""); // 빈 칠판 — 첫 글자를 저장할 때 글자 모음에 적힌다
       return id;
     },
     /** 자동 저장 — 내용 문서 전체 + 목록의 제목·시각·미리보기 */
@@ -302,6 +420,9 @@ export function useBoardOps() {
       const meta: Partial<BoardMeta> = { title: data.title, updatedAt: data.updatedAt, ...(thumb ? { thumb } : {}) };
       await setDoc(indexRef(), { items: { [id]: meta } }, { merge: true });
       setMeta(id, meta);
+      // 🔎 글 찾기용 글자 모음 — 글자가 바뀐 저장에만 (펜만 고친 저장은 건너뛴다)
+      const t = boardPlainText(data.html);
+      if (lastText.get(id) !== t) await putBoardText(qc, id, t, data.updatedAt);
     },
     rename: async (id: string, title: string) => {
       setMeta(id, { title });
@@ -327,6 +448,7 @@ export function useBoardOps() {
       };
       await setDoc(indexRef(), { items: { [nid]: meta } }, { merge: true });
       setMeta(nid, meta);
+      await putBoardText(qc, nid, boardPlainText(typeof src.html === "string" ? src.html : ""), now);
       return nid;
     },
     /** ★ 자주 쓰는 칠판으로 표시/해제 */
@@ -338,6 +460,14 @@ export function useBoardOps() {
       setMeta(id, null);
       await deleteDoc(boardRef(id));
       await updateDoc(indexRef(), { [`items.${id}`]: deleteField() });
+      lastText.delete(id);
+      qc.setQueryData<Record<string, BoardText>>(BT_KEY, (old) => {
+        if (!old) return old;
+        const next = { ...old };
+        delete next[id];
+        return next;
+      });
+      await setDoc(textRef(), { items: { [id]: deleteField() } }, { merge: true }).catch(() => {});
       try {
         localStorage.removeItem(`class2nd-board-${id}`);
       } catch {}

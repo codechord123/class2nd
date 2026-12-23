@@ -10,7 +10,7 @@
 //
 // 읽기 예산: 교사 1명만 읽으므로 25명 문제가 아니다. 최근 PAGE건을 한 번에 받아
 //   태그·학생·기간·검색은 전부 화면에서 거른다 → 복합 인덱스가 필요 없고 읽기도 한 번.
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
   addDoc,
   collection,
@@ -51,18 +51,20 @@ function normalize(id: string, raw: Record<string, unknown>): TeacherLog {
   };
 }
 
+const fetchLogs = (take: number) => async (): Promise<TeacherLog[]> => {
+  const q = query(collection(db(), "teacherLogs"), orderBy("at", "desc"), limit(take));
+  const snap = await getDocs(q);
+  return snap.docs.map((x) => normalize(x.id, x.data()));
+};
+
 /** 최근 일지 — 날짜 역순. enabled로 교사 화면에서만 읽는다 */
 export function useTeacherLogs(enabled: boolean, take = LOG_PAGE) {
-  return useQuery({
-    queryKey: ["teacherLogs", take],
-    enabled,
-    queryFn: async (): Promise<TeacherLog[]> => {
-      const q = query(collection(db(), "teacherLogs"), orderBy("at", "desc"), limit(take));
-      const snap = await getDocs(q);
-      return snap.docs.map((x) => normalize(x.id, x.data()));
-    },
-    staleTime: 2 * 60 * 1000,
-  });
+  return useQuery({ queryKey: ["teacherLogs", take], enabled, queryFn: fetchLogs(take), staleTime: 2 * 60 * 1000 });
+}
+
+/** 🔎 찾기 창용 — 일지 화면과 같은 캐시를 쓴다. 10분 안에 읽은 게 있으면 다시 읽지 않는다 (읽기 = 일지 건수, 최대 LOG_PAGE) */
+export function fetchTeacherLogsForFind(qc: QueryClient): Promise<TeacherLog[]> {
+  return qc.fetchQuery({ queryKey: ["teacherLogs", LOG_PAGE], queryFn: fetchLogs(LOG_PAGE), staleTime: 10 * 60 * 1000 });
 }
 
 /** 자주 쓰는 태그 — 교사가 직접 관리 (없으면 기본값) */
