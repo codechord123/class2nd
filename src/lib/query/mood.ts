@@ -16,6 +16,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { bumpWeather, writeMoodSelf } from "@/lib/query/moodShare";
+import { assertWritable } from "@/lib/archive";
 
 /** 0=매우 나쁨 … 5=매우 좋음. 5학년에겐 숫자보다 얼굴이 직관적이다.
  *  (구형 Windows에서 깨지는 U+1FA70 이상 이모지는 쓰지 않는다 — 전부 안전 범위) */
@@ -62,6 +63,7 @@ export function useMoodHistory(enabled: boolean) {
 export function useSaveMood(date: string, myId: number | null) {
   const qc = useQueryClient();
   return async (mood: number) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (myId == null) throw new Error("로그인이 필요해요.");
     if (mood < MOOD_MIN || mood > MOOD_MAX) throw new Error("기분은 0~5 사이예요.");
     const prevRec = qc.getQueryData(["evaluation", date, myId]) as Record<string, unknown> | undefined;

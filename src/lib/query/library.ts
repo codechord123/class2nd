@@ -30,6 +30,7 @@ import {
 import { db } from "@/lib/firebase";
 import { isWeekend, shiftDate, todayKST } from "@/lib/date";
 import type { ClassSettings } from "@/types";
+import { assertWritable } from "@/lib/archive";
 
 export interface Loan {
   id: string;
@@ -369,6 +370,7 @@ export function useLend(by: number | "teacher" | null) {
     bookId?: string | null;
     newCopy?: boolean; // 같은 제목이 다 대출 중일 때 '한 권 더' 등록
   }) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (by == null) throw new Error("사서만 기록할 수 있어요.");
     const title = p.title.trim();
     if (!title) throw new Error("책 제목을 적어 주세요.");
@@ -810,6 +812,7 @@ export const freeCopies = (books: Book[], k: string) =>
 export function useReserve(myId: number | null) {
   const refresh = useRefresh();
   return async (b: Book, books: Book[], holds: Hold[] | undefined) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (myId == null) throw new Error("학생으로 로그인해야 예약할 수 있어요.");
     const mine = (holds ?? []).filter((h) => h.sid === myId);
     if (mine.some((h) => h.k === b.k)) throw new Error("이미 예약한 책이에요.");

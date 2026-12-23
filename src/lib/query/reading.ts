@@ -23,6 +23,7 @@ import { guardText } from "@/lib/textGuard";
 import { commentProblem, myRecentComments, rememberComment } from "@/lib/commentGuard";
 import { kstDateOf, todayKST, weekOfDate } from "@/lib/date";
 import { SEMESTER_START, TOTAL_WEEKS } from "@/lib/schedule";
+import { assertWritable } from "@/lib/archive";
 
 export interface ReadingReport2 {
   id: string;
@@ -223,6 +224,7 @@ export function useMyDrafts(myId: number | null) {
 export function useAddReportComment(author: number | "teacher" | null) {
   const qc = useQueryClient();
   return async (report: Pick<ReadingReport2, "id" | "studentId">, text: string): Promise<boolean> => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (author == null) throw new Error("로그인이 필요해요.");
     if (!text.trim()) throw new Error("내용을 입력해주세요.");
     if (author !== "teacher") {
@@ -301,6 +303,7 @@ export class CommentPointError extends Error {
 export function useDeleteReportComment() {
   const qc = useQueryClient();
   return async (report: ReadingReport2, commentId: number) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     // arrayRemove(원자적) — 배열 재기록이면 낡은 캐시로 남의 새 댓글이 지워지는 꼬임 발생
     const target = (report.comments ?? []).find((c) => c.id === commentId);
     if (!target) return;
@@ -345,6 +348,7 @@ export function useDeleteReportComment() {
 export function useDeleteReport() {
   const qc = useQueryClient();
   return async (report: ReadingReport2) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     const d = db();
     const { runTransaction, arrayUnion } = await import("firebase/firestore");
     const key = String(report.studentId);
@@ -381,6 +385,7 @@ export function useDeleteReport() {
 export function useDeleteDraft(myId: number | null) {
   const qc = useQueryClient();
   return async (draftId: string) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     await deleteDoc(doc(db(), "readingDrafts", draftId));
     void qc.invalidateQueries({ queryKey: ["readingDrafts", myId] });
   };
@@ -412,6 +417,7 @@ export function useSaveReport(myId: number | null) {
       };
     }
   ): Promise<string> => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (myId == null) throw new Error("로그인이 필요해요.");
     if (!form.title.trim()) throw new Error("책 제목을 입력해주세요.");
     const d = db();

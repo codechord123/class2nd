@@ -79,6 +79,7 @@ export const FIND_ENTRIES: FindEntry[] = [
   { label: "순위별 점수 (1위 몇 점)", nav: SET, sub: ["운영 규칙"], href: set("rules", "#set-rank"), keys: "모둠 순위 점수 설정 5 4 3 2 1" },
   { label: "학급 회장", nav: SET, sub: ["운영 규칙"], href: set("rules", "#set-president"), keys: "회장 지정 골드 신청 권한" },
   { label: "학생 사용 잠금", nav: SET, sub: ["운영 규칙"], href: set("rules", "#set-lock"), keys: "상점 잠금 자리 신청 막기 방학 닫기 열기" },
+  { label: "기록관 (보관 모드)", nav: SET, sub: ["운영 규칙"], href: set("rules", "#set-archive"), keys: "기록관 보관 모드 학기 끝 방학 쓰기 닫기 보기만 졸업" },
   { label: "비밀 우체통 열기·닫기", nav: SET, sub: ["운영 규칙"], href: set("rules", "#set-letters"), keys: "우체통 편지 막기 학생끼리" },
   { label: "화면 테마", nav: SET, sub: ["운영 규칙"], href: set("rules", "#set-theme"), keys: "테마 색 바닷마을 분위기" },
   { label: "상점 신청 가능 시간", nav: SET, sub: ["운영 규칙"], href: set("rules", "#set-window"), keys: "토큰 신청 시간 시작 마감 몇 시" },

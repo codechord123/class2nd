@@ -15,6 +15,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { pingInbox } from "@/lib/query/inbox";
+import { assertWritable } from "@/lib/archive";
 
 export interface ScoreAppeal {
   id: string;
@@ -32,6 +33,7 @@ export interface ScoreAppeal {
 export function useCreateAppeal(myId: number | null) {
   const qc = useQueryClient();
   return async (input: { date: string; from?: number; dept?: string; reason: string }) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (myId == null) throw new Error("로그인이 필요해요.");
     if (!input.reason.trim()) throw new Error("이의제기 사유를 적어주세요.");
     try {

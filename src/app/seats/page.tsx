@@ -34,11 +34,13 @@ import {
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import SeatManage from "@/components/seats/SeatManage";
 import { revealHashOnMount } from "@/lib/revealPanel";
+import { useArchived } from "@/lib/archive";
 import { useBalances, useMyRequests } from "@/lib/query/wallet";
 import type { RoleKey } from "@/types";
 
 export default function SeatsPage() {
   const { role, studentId } = useSession();
+  const archived = useArchived(); // 📦 기록관 — 자리표는 보이고 신청은 닫힌다
   const nowWeek = currentWeekNum();
   const [week, setWeek] = useState(nowWeek);
   const beforeSemester = new Date() < new Date(SEMESTER_START + "T00:00:00+09:00");
@@ -131,6 +133,10 @@ export default function SeatsPage() {
   async function submitRequest() {
     if (busy) return;
     // 🔒 교사 사용 잠금 — 재화 사용(자리 신청)도 상점과 함께 막는다 (방학 등 수동 잠금)
+    if (archived) {
+      toast("📦 기록관이에요 — 학기가 끝나 자리 신청은 닫혔어요.", "warn");
+      return;
+    }
     if (role === "student" && settings?.usageLocked) {
       toast(`🔒 ${settings.usageLockNote?.trim() || "지금은 신청을 잠가 두었어요."}`, "warn");
       return;
@@ -261,7 +267,12 @@ export default function SeatsPage() {
       <SeatGrid schedule={dayMode && role === "student" ? daySchedule : schedule} myStudentId={studentId} />
 
       {/* 실버 자리변경 신청 */}
-      {role === "student" && (
+      {role === "student" && archived && (
+        <p className="rounded-card border border-ink-200 bg-white px-4 py-3 text-[13.5px] text-ink-600">
+          기록관이라 자리 신청은 닫혔어요. 위에서 기(2주)를 눌러 그동안의 자리표를 볼 수 있어요.
+        </p>
+      )}
+      {role === "student" && !archived && (
         <section className="relative rounded-card border border-ink-200 bg-white p-4 shadow-card">
           <JuiceBurst fireKey={seatBurst} emojis={["💺", "✨", "🎫"]} className="left-1/2 top-2" />
           <div className="flex flex-wrap items-center justify-between gap-2">

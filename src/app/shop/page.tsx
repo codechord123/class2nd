@@ -1,6 +1,7 @@
 "use client";
 // 상점 — 2학기 실버와 1학기 이월 지갑을 완전 격리 (요구사항 §D).
 // 구매는 신청 → 교사 승인. 이월 지갑 잔액 = 정적 silverRemaining − 승인된 사용량.
+import { useArchived } from "@/lib/archive";
 import { friendlyWriteError } from "@/lib/auth";
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "@/stores/session";
@@ -104,8 +105,11 @@ export default function ShopPage() {
   const closeHour = settings?.requestCloseHour ?? 24;
   const windowLabel = requestWindowLabel(openHour, closeHour);
   // 🔒 교사 수동 사용 잠금 — 시간창과 무관하게 학생 신청을 막는 마스터 스위치 (방학 등)
-  const usageLocked = Boolean(settings?.usageLocked);
-  const lockNote = settings?.usageLockNote?.trim() || "지금은 상점을 잠가 두었어요 — 잠시 후 다시 열려요.";
+  const archived = useArchived(); // 📦 기록관 — 사용 잠금과 같게 막는다
+  const usageLocked = Boolean(settings?.usageLocked) || archived;
+  const lockNote = archived
+    ? "기록관이에요 — 학기가 끝나 상점은 닫혔어요. 지난 사용 기록은 볼 수 있어요."
+    : settings?.usageLockNote?.trim() || "지금은 상점을 잠가 두었어요 — 잠시 후 다시 열려요.";
   const requestOpen =
     role === "teacher" || (!usageLocked && isRequestOpen(openHour, closeHour));
 

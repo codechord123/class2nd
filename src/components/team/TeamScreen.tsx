@@ -4,6 +4,7 @@
 //  · 다른 모둠: 우수 모둠 벤치마킹 평가 → 집계 시 Dense Ranking → 모둠원 전원 순위점수
 //  · 점수는 학생(개인)에게 귀속 — 2주마다 모둠이 바뀌어도 누적 유지
 // 읽기 예산: 학생 1일 = 본인 평가 2문서 + 집계 2문서. 저장 후 재조회 없음.
+import { isArchived } from "@/lib/archive";
 import Link from "next/link";
 import { useSession } from "@/stores/session";
 import { friendlyWriteError } from "@/lib/auth";
@@ -314,8 +315,10 @@ export function TeamScreen({ mode = "team", aside }: { mode?: "team" | "today"; 
   // 주말·공휴일·방학(개학 전)엔 평가·칭찬 잠금 (사용자 확정) — 학교 없는 날의 점수 쌓기 방지.
   // 방학 평일에 제출이 생기면 그날이 '학사일'로 판정돼 독서 모둠 합산까지 열리므로 함께 막는다.
   // 바라는 점·세션 반성(주말에 쓰는 기능)·기록 열람은 그대로 열린다.
+  // 📦 기록관(방학식 다음 날부터, lib/archive)에도 잠근다 — 예전엔 방학 평일이 열려 있었다.
+  const archived = role === "student" && isArchived(settings, date);
   const evalOpen =
-    date >= SEMESTER_START && !isWeekend(date) && !(settings.holidays ?? []).includes(date);
+    date >= SEMESTER_START && !isWeekend(date) && !(settings.holidays ?? []).includes(date) && !archived;
 
   // 칭찬 보내기 (건의와 독립)
   async function submitComp() {
@@ -501,10 +504,12 @@ export function TeamScreen({ mode = "team", aside }: { mode?: "team" | "today"; 
       {/* 주말·공휴일 — 평가·칭찬 잠금 안내 (기록 열람·바라는 점·세션 반성은 열림) */}
       {!evalOpen && (
         <section className="rounded-card border border-ink-200 bg-ink-50 p-5 text-center shadow-card">
-          <p className="text-3xl">🏖️</p>
-          <p className="mt-1 text-sm font-bold text-ink-700">오늘은 쉬는 날!</p>
+          <p className="text-3xl">{archived ? "📦" : "🏖️"}</p>
+          <p className="mt-1 text-sm font-bold text-ink-700">{archived ? "기록관이에요" : "오늘은 쉬는 날!"}</p>
           <p className="mt-0.5 text-xs text-ink-500">
-            부서장 평가·칭찬은 학교 오는 날에만 열려요. 내 기록과 받은 마음은 언제든 볼 수 있어요.
+            {archived
+              ? "학기가 끝나 평가·칭찬은 닫혔어요. 내 기록과 받은 마음은 언제든 볼 수 있어요."
+              : "부서장 평가·칭찬은 학교 오는 날에만 열려요. 내 기록과 받은 마음은 언제든 볼 수 있어요."}
           </p>
         </section>
       )}

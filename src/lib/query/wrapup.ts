@@ -1,7 +1,7 @@
 "use client";
 // 🎒 학기말 마무리 — 방학식 전에 할 일을 한 화면에 (사용자 2026-12 "학기말 마무리 화면", 범위 '표준').
 // 정산·감상문집·백업·잠금이 선생님 화면 여기저기에 있어 학기 끝에 하나씩 찾아가야 했다 → 순서대로 한 줄씩,
-//   · 자동 확인: 남은 신청 건수·미반납 책·마지막 날 집계·마지막 정산·잠금 상태 (선생님 화면이 이미 읽는 것 재사용)
+//   · 자동 확인: 남은 신청 건수·미반납 책·마지막 날 집계·마지막 정산·기록관 상태 (선생님 화면이 이미 읽는 것 재사용)
 //   · 직접 체크: 모범어린이·감상문집·파일 보관·내년 준비 (`classData/wrapup.done.{항목}` = 체크한 시각)
 // 읽기: 이 화면을 열 때 대기 신청·대출 중 책 건수만큼 + 문서 3건(정산·마지막 날 점수·체크) ≈ 10~30건.
 //   오늘 운영을 이미 열었다면 대부분 캐시에서 온다. 쓰기: 체크할 때 1건. 실행(정산·백업·잠금)은 여기서 하지 않고 그 화면으로 보낸다.
@@ -11,6 +11,7 @@ import { db } from "@/lib/firebase";
 import { shiftDate, todayKST, isWeekend } from "@/lib/date";
 import { LAST_PERIOD, SEMESTER_LAST_DAY } from "@/lib/schedule";
 import { teacherUrl } from "@/lib/navIndex";
+import { archiveModeOf, isArchived } from "@/lib/archive";
 import { usePendingSeatRequests } from "@/lib/query/seatChange";
 import { usePendingRequests } from "@/lib/query/wallet";
 import { lateDays, useActiveLoans } from "@/lib/query/library";
@@ -125,10 +126,11 @@ export function useWrapup(enabled: boolean) {
   const late = out.filter((l) => lateDays(l, today, settings?.holidays ?? []) > 0).length;
   const rankSaved = !!bestGroups?.[last];
   const aggregated = !!lastScores.data;
-  // 방학 첫 평일 — 공휴일 칸에 없으면 그날도 평가·칭찬이 열려 있다 (평가 잠금은 주말·공휴일·개학 전만 본다)
+  // 방학 첫 평일 — 기록관을 끄면(off) 그날부터 평가·칭찬이 다시 열린다 (경고 문구에 쓴다)
   let firstVacationDay = shiftDate(last, 1);
   while (isWeekend(firstVacationDay)) firstVacationDay = shiftDate(firstVacationDay, 1);
-  const vacationOpen = !(settings?.holidays ?? []).includes(firstVacationDay);
+  const mode = archiveModeOf(settings);
+  const archivedNow = isArchived(settings, today);
 
   const items: WrapupItem[] = [
     {
@@ -189,7 +191,7 @@ export function useWrapup(enabled: boolean) {
         : "그 주 일요일이 지나 선생님 화면을 열면 자동으로 정산돼요. 방학식 날 바로 주려면 직접 ‘정산 실행’을 눌러요.",
       state: settled ? "done" : reached ? "todo" : "later",
       manual: false,
-      warn: settled ? undefined : "한 번 정산하면 다시 계산하지 않아요 — 방학식 날 직접 하면 그 주말에 쓴 감상문은 이 정산에 들어가지 않아요.",
+      warn: settled || mode !== "off" ? undefined : "한 번 정산하면 다시 계산하지 않아요 — 방학식 날 직접 하면 그 주말에 쓴 감상문은 이 정산에 들어가지 않아요.",
       links: [{ label: "정산", href: teacherUrl("students", "adjust", "settle") }],
     },
     {
@@ -207,16 +209,22 @@ export function useWrapup(enabled: boolean) {
     {
       key: "lock",
       group: "마무리",
-      title: "방학 동안 상점·자리 신청 잠그기",
-      detail: settings?.usageLocked ? "지금 잠겨 있어요." : "지금 열려 있어요 — 방학식이 끝나면 잠가요.",
-      state: settings?.usageLocked ? "done" : reached ? "todo" : "later",
+      title: "방학 동안 닫기 — 기록관",
+      detail:
+        mode === "off"
+          ? "기록관이 꺼져 있어요 — 방학에도 평가·칭찬·감상문 쓰기가 열려 있어요."
+          : archivedNow
+            ? `기록관이 켜졌어요 — 아이들은 보기만 해요.${settings?.usageLocked ? "" : " ‘사용 잠금’도 켜 두면 상점·자리는 규칙에서도 막혀요."}`
+            : `${md(shiftDate(last, 1))}부터 자동으로 기록관이 돼요 — 평가·칭찬·상점·자리·감상문 쓰기가 닫히고, 아이들은 지난 기록을 계속 볼 수 있어요.`,
+      state: mode === "off" ? "todo" : "done",
       manual: false,
-      warn: vacationOpen
-        ? `방학 평일(${md(firstVacationDay)}부터)에도 평가·칭찬은 열려 있어요 — 닫으려면 공휴일 칸에 방학 날짜를 넣어야 해요.`
-        : undefined,
+      warn:
+        mode === "off"
+          ? `방학 평일(${md(firstVacationDay)}부터)에도 평가를 내면 점수가 쌓여요 — 기록관을 ‘자동’으로 돌리거나 공휴일 칸에 방학 날짜를 넣어 주세요.`
+          : undefined,
       links: [
+        { label: "기록관 설정", href: `${teacherUrl("settings", undefined, "rules")}#set-archive` },
         { label: "사용 잠금", href: `${teacherUrl("settings", undefined, "rules")}#set-lock` },
-        { label: "공휴일", href: `${teacherUrl("settings", undefined, "rules")}#set-holidays` },
       ],
     },
     {

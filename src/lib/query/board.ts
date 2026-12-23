@@ -21,6 +21,7 @@ import {
 import { db } from "@/lib/firebase";
 import { pingInbox } from "@/lib/query/inbox";
 import { guardText } from "@/lib/textGuard";
+import { assertWritable } from "@/lib/archive";
 
 // ── 건의 게시판 ─────────────────────────────────────────────────
 export interface BoardComment {
@@ -107,6 +108,7 @@ export function useSuggestions(count: number) {
 export function useNominateHidden(myId: number | null) {
   const qc = useQueryClient();
   return async (targetId: number, targetName: string, reason: string) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (myId == null) throw new Error("로그인이 필요해요.");
     if (targetId === myId) throw new Error("자기 자신은 추천할 수 없어요.");
     if (!reason.trim()) throw new Error("무엇을 했는지 이유를 꼭 적어주세요.");
@@ -173,6 +175,7 @@ export function usePostSuggestion(myId: number | "teacher" | null) {
     isAnnouncement = false, // 교사 전용 — 쓰면서 바로 공지로 고정
     law?: { dept: string } // 법률 제안 — 담당 부서 지정 (채택 시 그 부서로 등록)
   ) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (myId == null) throw new Error("로그인이 필요해요.");
     if (!title.trim()) throw new Error("제목을 입력해주세요.");
     if (!content.trim()) throw new Error("내용을 입력해주세요.");
@@ -221,6 +224,7 @@ export function titleOf(s: Suggestion): string {
 export function useAddComment(author: number | "teacher" | null) {
   const qc = useQueryClient();
   return async (sugId: string, text: string, replyTo?: number) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (author == null) throw new Error("로그인이 필요해요.");
     if (!text.trim()) throw new Error("내용을 입력해주세요.");
     if (author !== "teacher") guardText(text, "댓글");
@@ -250,6 +254,7 @@ export function useAddComment(author: number | "teacher" | null) {
 export function useDeleteComment() {
   const qc = useQueryClient();
   return async (sug: Suggestion, commentId: number) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     const toRemove = (sug.comments ?? []).filter(
       (c) => c.id === commentId || c.replyTo === commentId // 답글도 함께 삭제
     );
@@ -283,6 +288,7 @@ export function useToggleAnnouncement() {
 export function useUpdateSuggestion() {
   const qc = useQueryClient();
   return async (id: string, title: string, content: string, byTeacher = false) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (!title.trim()) throw new Error("제목을 입력해주세요.");
     if (!content.trim()) throw new Error("내용을 입력해주세요.");
     // 🛡️ 학생 본인 글 고치기도 같은 검사 (새 글만 막으면 '고치기'로 우회된다)
@@ -308,6 +314,7 @@ export function useUpdateSuggestion() {
 export function useDeleteSuggestion() {
   const qc = useQueryClient();
   return async (id: string) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     await deleteDoc(doc(db(), "suggestions", id));
     void qc.invalidateQueries({ queryKey: ["suggestions"] });
     void qc.invalidateQueries({ queryKey: ["announcements"] });
@@ -329,6 +336,7 @@ export function useDeleteSuggestions() {
 export function useReactSuggestion(myId: number | null) {
   const qc = useQueryClient();
   return async (sug: Suggestion, kind: "agree" | "disagree") => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (myId == null) throw new Error("로그인이 필요해요.");
     const sid = String(myId);
     const other = kind === "agree" ? "disagree" : "agree";
@@ -497,6 +505,7 @@ export function useCreatePoll(creator: number | "teacher" | null) {
     anonymous: boolean;
     deadline?: number;
   }) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (creator == null) throw new Error("로그인이 필요해요.");
     const opts = input.options.map((o) => o.trim()).filter(Boolean);
     if (!input.title.trim() || opts.length < 2) throw new Error("제목과 선택지 2개 이상이 필요해요.");
@@ -519,6 +528,7 @@ export function useCreatePoll(creator: number | "teacher" | null) {
 export function useVote(myId: number | null) {
   const qc = useQueryClient();
   return async (poll: Poll, optionIdx: number) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (myId == null) throw new Error("로그인이 필요해요.");
     if (isPollClosed(poll)) throw new Error("마감된 투표예요.");
     const cur = votesOf(poll, String(myId));
@@ -541,6 +551,7 @@ export function useVote(myId: number | null) {
 export function useClosePoll() {
   const qc = useQueryClient();
   return async (poll: Poll) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     await setDoc(doc(db(), "polls", poll.id), { closed: !poll.closed }, { merge: true });
     qc.setQueriesData({ queryKey: ["polls"] }, (prev: Poll[] | undefined) =>
       prev?.map((p) => (p.id === poll.id ? { ...p, closed: !poll.closed } : p))
@@ -552,6 +563,7 @@ export function useClosePoll() {
 export function useUpdatePoll() {
   const qc = useQueryClient();
   return async (id: string, title: string, desc: string) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (!title.trim()) throw new Error("제목을 입력해주세요.");
     await updateDoc(doc(db(), "polls", id), { title: title.trim(), desc: desc.trim() });
     qc.setQueriesData({ queryKey: ["polls"] }, (prev: Poll[] | undefined) =>
@@ -563,6 +575,7 @@ export function useUpdatePoll() {
 export function useDeletePoll() {
   const qc = useQueryClient();
   return async (id: string) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     await deleteDoc(doc(db(), "polls", id));
     void qc.invalidateQueries({ queryKey: ["polls"] });
   };

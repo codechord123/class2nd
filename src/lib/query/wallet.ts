@@ -21,6 +21,7 @@ import { pingInbox } from "@/lib/query/inbox";
 import { studentById } from "@/lib/roster";
 import { getS1WalletOf } from "@/lib/staticData";
 import { classGoldLeft } from "@/lib/gold";
+import { assertWritable } from "@/lib/archive";
 
 export type WalletKind = "s2" | "s1"; // 2학기 실버 | 1학기 이월
 
@@ -81,6 +82,7 @@ export function useCreateSpendRequest(kind: WalletKind, myId: number | null) {
     type: "spend" | "gold" = "spend",
     opts?: { reserved?: boolean } // 시간창 밖 예약 담기 — 승인 흐름은 동일, 표시만 구분
   ) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (myId == null) throw new Error("로그인이 필요해요.");
     if (!item.trim()) throw new Error("사고 싶은 것을 적어주세요.");
     if (!Number.isInteger(amount) || amount <= 0) throw new Error("개수를 확인해주세요.");

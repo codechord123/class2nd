@@ -35,6 +35,7 @@ import { db } from "@/lib/firebase";
 import { pingInbox } from "@/lib/query/inbox";
 import { students } from "@/lib/roster";
 import { todayKST } from "@/lib/date";
+import { assertWritable } from "@/lib/archive";
 
 /** 보낸 사람 — 선생님이거나 그 우체통 주인 학생 (학생끼리는 없다) */
 export type LetterFrom = number | "teacher";
@@ -142,6 +143,7 @@ export function sentTodayCount(letters: Letter[] | undefined, myId: number | nul
 export function useSendToTeacher(myId: number | null) {
   const qc = useQueryClient();
   return async (text: string) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (myId == null) throw new Error("로그인이 필요해요.");
     const body = text.trim();
     if (body.length < LETTER_MIN) throw new Error(`편지는 ${LETTER_MIN}글자 이상 써주세요.`);

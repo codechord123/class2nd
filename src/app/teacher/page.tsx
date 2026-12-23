@@ -63,7 +63,8 @@ import { WrapupStrip } from "@/components/teacher/WrapupPanel";
 import { wrapupSeason } from "@/lib/query/wrapup";
 import { requestWindowLabel } from "@/lib/requestWindow";
 import { useFeedback } from "@/components/ui/Feedback";
-import { SEMESTER_START, TOTAL_WEEKS } from "@/lib/schedule";
+import { SEMESTER_LAST_DAY, SEMESTER_START, TOTAL_WEEKS } from "@/lib/schedule";
+import { archiveModeOf, isArchived } from "@/lib/archive";
 import type { ClassSettings } from "@/types";
 
 // 3·4단(세그먼트·분류) — 주소(?v= · ?s=)에 남긴다. 새로고침·뒤로 가기·즐겨찾기·찾기 칸이 그 자리로 데려온다.
@@ -824,6 +825,42 @@ function TeacherPage() {
                 </button>
               )}
             </div>
+          </div>
+
+          {/* 📦 기록관(보관 모드) — 학기가 끝나면 학생은 보기만. 기본은 방학식 다음 날부터 자동 (lib/archive) */}
+          <div id="set-archive" className={`rounded-card p-4 sm:col-span-2 ${isArchived(settings) ? "bg-warn-weak" : "bg-ink-50"}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-bold text-ink-800">📦 기록관 (학기가 끝난 뒤 학생은 보기만)</span>
+              <div className="flex gap-1.5">
+                {(
+                  [
+                    ["auto", `자동 (${Number(SEMESTER_LAST_DAY.slice(5, 7))}/${Number(SEMESTER_LAST_DAY.slice(8, 10))} 방학식 다음 날부터)`],
+                    ["on", "지금 켜기"],
+                    ["off", "끄기"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    onClick={() =>
+                      void patchSettings({ archiveMode: key }).then(
+                        () => setMsg(key === "on" ? "📦 기록관을 켰어요 — 학생은 지금부터 보기만 해요." : key === "off" ? "기록관을 껐어요 — 방학식 뒤에도 쓰기가 열려 있어요." : "기록관을 자동으로 맞췄어요."),
+                        (e: unknown) => setMsg(`⚠️ 저장 실패: ${e instanceof Error ? e.message : String(e)}`)
+                      )
+                    }
+                    className={`press rounded-btn px-3.5 py-2 text-sm font-bold ${
+                      archiveModeOf(settings) === key ? "bg-brand text-white" : "bg-white text-ink-600 ring-1 ring-ink-200"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="mt-1 text-xs text-ink-600">
+              {isArchived(settings) ? <b>지금 기록관이에요. </b> : null}
+              기록관이 되면 학생은 <b>평가·칭찬·투표·상점·자리 신청·감상문·댓글·편지·게시판 글</b>을 새로 쓸 수 없고, 자기 점수·감상문·받은
+              칭찬 같은 <b>지난 기록은 계속 볼 수 있어요</b>. 선생님은 그대로 다 할 수 있어요. 학생 화면은 다음에 열 때(길어도 3분 안에) 바뀌어요.
+            </p>
           </div>
 
           {/* 토큰 신청 가능 시간대 — 아침 신청 러시 방지 */}

@@ -10,6 +10,7 @@ import { shiftDate } from "@/lib/date";
 import { students } from "@/lib/roster";
 import { peerScoreFromChecks } from "@/lib/peerCriteria";
 import type { PeerEvaluation, DailyScoreRow } from "@/types";
+import { assertWritable } from "@/lib/archive";
 
 // 평가 쓰기는 규칙이 '이 기기로 로그인한 본인'인지 검증한다(대리 작성 차단).
 // 기기 인증이 풀린 경우(브라우저 초기화 등) 알아듣기 쉬운 해결 방법으로 바꿔서 던진다.
@@ -35,6 +36,7 @@ export function useMyEvaluation(date: string, myId: number | null) {
 export function useSaveEvaluation(date: string, myId: number | null) {
   const qc = useQueryClient();
   return async (scores: PeerEvaluation) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (myId == null) return;
     await setDoc(doc(db(), "evaluations", date, "entries", String(myId)), scores, {
       merge: true,
@@ -54,6 +56,7 @@ export function useSaveEvaluation(date: string, myId: number | null) {
 export function useSavePeerChecks(date: string, myId: number | null) {
   const qc = useQueryClient();
   return async (targetId: number, checks: boolean[]) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (myId == null) return;
     const score = peerScoreFromChecks(checks);
     const patch = { [targetId]: score, _peerChecks: { [String(targetId)]: checks } };
@@ -79,6 +82,7 @@ export function useSaveMvp(date: string, myId: number | null) {
   // reason: 왜 그 친구가 오늘 부서 일을 잘했는지 (인기투표 억제 — 사용자 확정).
   // 취소(mvpId=0)면 이유도 함께 비운다.
   return async (mvpId: number, reason = "") => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (myId == null) return;
     const patch = { _mvp: mvpId, _mvpReason: mvpId ? reason.trim() : "" };
     await setDoc(doc(db(), "evaluations", date, "entries", String(myId)), patch, {
@@ -98,6 +102,7 @@ export function useSaveMvp(date: string, myId: number | null) {
 export function useSaveFair(date: string, myId: number | null) {
   const qc = useQueryClient();
   return async (fairId: number) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (myId == null) return;
     await setDoc(
       doc(db(), "evaluations", date, "entries", String(myId)),
@@ -124,6 +129,7 @@ export function useSavePeerNotes(date: string, myId: number | null) {
     compliments: Record<string, string>,
     suggestions: Record<string, string>
   ) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (myId == null) return;
     // 🛡️ 친구가 받는 글 — 외국 글자·비속어 차단 (빈 문자열은 '지우기'라 검사 안 함)
     for (const t of Object.values(compliments)) if (t?.trim()) guardText(t, "칭찬");
@@ -153,6 +159,7 @@ export function useSavePeerNotes(date: string, myId: number | null) {
 export function useSaveToTeacher(date: string, myId: number | null) {
   const qc = useQueryClient();
   return async (text: string) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (myId == null) return;
     if (!text.trim()) throw new Error("내용을 적어주세요.");
     await setDoc(
@@ -173,6 +180,7 @@ export function useSaveToTeacher(date: string, myId: number | null) {
 export function useSaveReflection(date: string, myId: number | null) {
   const qc = useQueryClient();
   return async (text: string) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (myId == null) return;
     if (!text.trim()) throw new Error("내용을 적어주세요.");
     await setDoc(

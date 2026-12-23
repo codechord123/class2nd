@@ -18,6 +18,7 @@ import Icon from "@/components/shell/Icon";
 import { TimerWatcher } from "@/components/tools/ToolsShell";
 import FloatingWidgets from "@/components/tools/FloatingWidgets";
 import QuickFind, { FindButton, FindField } from "@/components/shell/QuickFind";
+import { useArchiveSync, useArchived } from "@/lib/archive";
 
 const noop = () => () => {};
 const useMounted = () => useSyncExternalStore(noop, () => true, () => false);
@@ -36,6 +37,9 @@ function useNav() {
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const mounted = useMounted();
   const { role } = useSession();
+  useArchiveSync(); // 📦 기록관 여부를 자료 계층(assertWritable)에 알려 둔다
+  const archived = useArchived();
+  const atHome = usePathname() === "/"; // 첫 화면엔 큰 기록관 안내가 있어 띠를 겹쳐 두지 않는다
   // 로그인 전: 메뉴 없이 로그인 화면만 (이동할 곳이 없어 인지부하만 된다)
   if (!mounted || !role)
     return <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">{children}</main>;
@@ -62,6 +66,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </Suspense>
         {/* 본문은 메뉴 바로 옆에서 시작 (사용자 2026-11: 넓은 화면에서 가운데 정렬이라 메뉴와 내용 사이가 비었다) */}
         <main className="w-full max-w-[1320px] flex-1 px-4 pb-28 pt-4 md:px-8 md:pb-10 md:pt-7">
+          {/* 📦 기록관 — 학기가 끝난 뒤 학생 화면 어디서나 한 줄 (첫 화면엔 큰 안내가 따로 있다) */}
+          {archived && !atHome && (
+            <p className="mb-4 rounded-btn border border-ink-200 bg-white px-3.5 py-2 text-[13px] text-ink-600">
+              <b className="text-ink-900">기록관</b> · 학기가 끝나 새로 쓰는 것은 닫혔어요. 지난 기록은 언제든 볼 수 있어요.
+            </p>
+          )}
           <Suspense fallback={null}>
             <PageHeader />
           </Suspense>

@@ -19,6 +19,7 @@ import {
 import { db } from "@/lib/firebase";
 import { students, studentById } from "@/lib/roster";
 import { scheduleOfWeek, SEMESTER_START, TOTAL_WEEKS } from "@/lib/schedule";
+import { isArchived } from "@/lib/archive";
 import { applySwaps, swapWeekOf, type SeatSwap } from "@/lib/query/seatChange";
 import { isWeekend, todayKST, weekOfDate } from "@/lib/date";
 import { streakAtWeek, weekBooks } from "@/lib/readingStreak";
@@ -531,8 +532,9 @@ async function aggregateDateInner(
   const senders = new Set(compliments.map((c) => c.from));
   // 학사일 = 제출이 있는 날 그리고 주말·공휴일이 아닌 날. 할 일 완주·미션 연속·MVP·모둠 대항
   // (독서 모둠 합산 포함)은 모두 이 판정을 공유한다 (사용자 확정). 주말 감상문은 개인 점수만.
+  // 📦 기록관(방학식 다음 날부터, lib/archive)인 날도 학사일이 아니다 — 묵은 화면으로 낸 평가가 있어도 경쟁 보상·모둠 합산 없음.
   const isSchoolDay =
-    evalSnap.size > 0 && !isWeekend(date) && !(settings.holidays ?? []).includes(date);
+    evalSnap.size > 0 && !isWeekend(date) && !(settings.holidays ?? []).includes(date) && !isArchived(settings, date);
   const allDoneSet = new Set<number>();
   if (isSchoolDay)
     for (const s of students) {

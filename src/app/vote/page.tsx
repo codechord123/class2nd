@@ -1,5 +1,6 @@
 "use client";
 // 투표 게시판 v2 — 설명·복수선택·익명·마감일·투표자 보기·검색.
+import { useArchived } from "@/lib/archive";
 import { friendlyWriteError } from "@/lib/auth";
 import { useRef, useState } from "react";
 import { useSession } from "@/stores/session";
@@ -23,6 +24,7 @@ import {
 
 function PollCard({ poll, onDone }: { poll: Poll; onDone?: () => void }) {
   const { role, studentId } = useSession();
+  const archived = useArchived(); // 📦 기록관 — 결과는 보이고 새로 투표는 못 한다
   const vote = useVote(studentId);
   const closePoll = useClosePoll();
   const removePoll = useDeletePoll();
@@ -151,7 +153,7 @@ function PollCard({ poll, onDone }: { poll: Poll; onDone?: () => void }) {
                   role === "student" &&
                   void vote(poll, i).catch((e: Error) => toast(`⚠️ ${e.message}`, "error"))
                 }
-                disabled={role !== "student" || closed}
+                disabled={role !== "student" || closed || archived}
                 className={`relative w-full overflow-hidden rounded-btn border px-3 py-2.5 text-left text-sm transition-colors ${
                   chosen
                     ? "badge-pop border-brand font-bold"
@@ -485,6 +487,7 @@ function PollRow({ p, myId, onOpen }: { p: Poll; myId: number | null; onOpen: ()
 }
 
 export default function VotePage() {
+  const archived = useArchived(); // 📦 기록관 — 투표 만들기 숨김
   const { studentId } = useSession();
   const [pages, setPages] = useState(1);
   const { data: polls } = usePolls(pages);
@@ -520,12 +523,14 @@ export default function VotePage() {
               placeholder="🔍 검색"
               className="w-32 rounded-btn border border-ink-200 px-3 py-1.5 text-sm"
             />
-            <button
-              onClick={() => setShowForm((v) => !v)}
-              className="press rounded-btn bg-brand px-3 py-1.5 text-sm font-bold text-white"
-            >
-              {showForm ? "닫기" : "✏️ 투표 만들기"}
-            </button>
+            {!archived && (
+              <button
+                onClick={() => setShowForm((v) => !v)}
+                className="press rounded-btn bg-brand px-3 py-1.5 text-sm font-bold text-white"
+              >
+                {showForm ? "닫기" : "✏️ 투표 만들기"}
+              </button>
+            )}
           </div>
         </div>
 

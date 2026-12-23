@@ -2,6 +2,7 @@
 // 건의 게시판 — 커뮤니티 게시판형 리빌드:
 //   목록(번호·제목·작성자·날짜·💬댓글수) → 클릭하면 상세 화면(본문+댓글 스레드).
 //   공지 상단 고정 · 검색 · 글쓰기 접기 · 더보기 페이지네이션.
+import { useArchived } from "@/lib/archive";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSession } from "@/stores/session";
@@ -599,6 +600,7 @@ function PostDetail({ sug, onBack }: { sug: Suggestion; onBack: () => void }) {
 // (/laws·/hidden 라우트가 이 컴포넌트를 재사용) — 제안·추천이 많아 일반 안건이 묻혀서 독립 (사용자 요청)
 export default function BoardPage({ view = "board" }: { view?: "board" | "laws" | "hidden" }) {
   const { role, studentId } = useSession();
+  const archived = useArchived(); // 📦 기록관 — 글쓰기 단추를 숨긴다 (댓글·공감은 자료 계층에서 막힘)
   // 게시판형 페이지네이션 — n개씩 보기 + 페이지 번호 (+1은 다음 페이지 존재 탐지)
   const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(1);
@@ -1086,7 +1088,7 @@ export default function BoardPage({ view = "board" }: { view?: "board" | "laws" 
                   🗑️ 정리
                 </button>
               ))}
-            {role != null && !manage && (
+            {role != null && !manage && !archived && (
               <span className="relative">
                 <button
                   onClick={() => {

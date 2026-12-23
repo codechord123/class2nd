@@ -1,6 +1,7 @@
 "use client";
 // 💌 우체통 — 선생님과 나, 둘 사이의 편지. 학생끼리는 주고받지 않는다.
 // 한 화면에 대화가 시간순으로 쌓이고 맨 위에서 바로 답장을 쓴다 (탭 전환 없음).
+import { useArchived } from "@/lib/archive";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/stores/session";
@@ -53,7 +54,8 @@ export default function LettersPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role, studentId, !!letters]);
 
-  const open = settings?.lettersOpen !== false;
+  const archived = useArchived(); // 📦 기록관 — 받은 편지는 보이고 새 편지는 닫힌다
+  const open = settings?.lettersOpen !== false && !archived;
   const sentToday = sentTodayCount(letters, studentId);
   const left = Math.max(0, DAILY_SEND_LIMIT - sentToday);
   // 최신이 위 → 읽기는 오래된 것부터가 자연스럽다 (편지는 대화라서)
@@ -120,7 +122,9 @@ export default function LettersPage() {
       >
         {!open ? (
           <div className="mt-3 rounded-btn bg-ink-50 px-3 py-2.5 text-sm text-ink-500">
-            🔒 지금은 편지 쓰기가 잠겨 있어요 — 받은 편지는 아래에서 볼 수 있어요.
+            {archived
+              ? "기록관이라 새 편지는 닫혔어요 — 주고받은 편지는 아래에서 볼 수 있어요."
+              : "🔒 지금은 편지 쓰기가 잠겨 있어요 — 받은 편지는 아래에서 볼 수 있어요."}
           </div>
         ) : (
           <>

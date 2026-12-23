@@ -42,6 +42,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import { SkeletonList, SkeletonPage } from "@/components/ui/Skeleton";
 import ReadingManage, { READING_MANAGE_SECTIONS, type ReadingManageSection } from "@/components/reading/ReadingManage";
 import { revealHashOnMount } from "@/lib/revealPanel";
+import { useArchived } from "@/lib/archive";
 import Linkify from "@/components/ui/Linkify";
 import { useFeedback } from "@/components/ui/Feedback";
 
@@ -70,6 +71,7 @@ function ReportBody({
   const { role, studentId } = useSession();
   const { toast, confirm } = useFeedback();
   const addComment = useAddReportComment(role === "teacher" ? "teacher" : studentId);
+  const archived = useArchived(); // 📦 기록관 — 댓글·수정·삭제 닫음
   const deleteComment = useDeleteReportComment();
   const [text, setText] = useState("");
   // 댓글 칸은 쓰는 만큼 아래로 늘어난다 (사용자 2026-12) — 한 줄로 시작, 최대 8줄쯤에서 스크롤
@@ -193,7 +195,7 @@ function ReportBody({
       {r.freeText && <ReportSection label="자유롭게 쓰기" text={r.freeText} />}
       {(onEdit || onDelete) && (
         <div className="mt-5 flex gap-2">
-          {onEdit && (
+          {onEdit && !archived && (
             <button
               onClick={onEdit}
               className="press rounded-btn bg-brand-weak px-3.5 py-1.5 text-[13px] font-bold text-brand-strong"
@@ -201,7 +203,7 @@ function ReportBody({
               수정
             </button>
           )}
-          {onDelete && (
+          {onDelete && !archived && (
             <button
               onClick={onDelete}
               className="press rounded-btn bg-danger-weak px-3.5 py-1.5 text-[13px] font-bold text-danger"
@@ -241,6 +243,9 @@ function ReportBody({
             )}
           </div>
         ))}
+        {archived ? (
+          <p className="mt-2.5 rounded-btn bg-ink-50 px-3 py-2 text-[12.5px] text-ink-500">기록관이라 새 댓글은 닫혀 있어요.</p>
+        ) : (
         <div className="mt-2.5 flex items-end gap-1.5">
           <textarea
             ref={cmtBox}
@@ -288,6 +293,7 @@ function ReportBody({
             등록
           </button>
         </div>
+        )}
       </div>
       )}
     </>
@@ -396,7 +402,15 @@ function ReadingPage() {
   const vParam = sp.get("v");
   const isTeacher = role === "teacher";
   const [tabState, setTabState] = useState<Exclude<Tab, "manage">>(isTeacher ? "list" : "write");
-  const tab: Tab = isTeacher && vParam === "manage" ? "manage" : vParam === "library" ? "library" : tabState;
+  const archivedStudent = useArchived(); // 📦 기록관 — 학생은 쓰기 탭 없이 감상문 목록부터
+  const tab: Tab =
+    isTeacher && vParam === "manage"
+      ? "manage"
+      : vParam === "library"
+        ? "library"
+        : archivedStudent && tabState === "write"
+          ? "list"
+          : tabState;
   const manageSec: ReadingManageSection = (READING_MANAGE_SECTIONS as readonly string[]).includes(sp.get("s") ?? "")
     ? (sp.get("s") as ReadingManageSection)
     : "rules";
@@ -689,7 +703,7 @@ function ReadingPage() {
 
       <SubTabs<Tab>
         tabs={[
-          { key: "write", label: "✍️ 쓰기" },
+          ...(archivedStudent ? [] : [{ key: "write" as const, label: "✍️ 쓰기" }]),
           { key: "list", label: `📖 감상문 (1·2학기)` },
           { key: "library", label: "📚 학급문고" },
           // 선생님만 — 독서 규칙·권수 보정·감상문집·이벤트를 독서 화면에서 (2026-12 주제별 정리)

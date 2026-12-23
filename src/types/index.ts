@@ -86,6 +86,8 @@ export interface ClassSettings {
    *  날짜 기반 방학·공휴일 설정과 별개인 수동 마스터 스위치 (방학 등 '혹시 모를' 기간 잠금용).
    *  거북이 독서·투표·칭찬 등 다른 활동은 잠기지 않는다. */
   usageLocked?: boolean;
+  /** 📦 기록관(보관 모드) — 학생은 보기만. "auto"(기본·값 없음) = 방학식 다음 날부터 자동, "on" = 지금, "off" = 끔 (lib/archive.ts) */
+  archiveMode?: "auto" | "on" | "off";
   /** 잠금 안내 문구 (학생에게 표시) — 비우면 기본 문구 */
   usageLockNote?: string;
   /** 💌 비밀 우체통 열림 (기본 true) — 끄면 학생끼리 편지 발송이 막힌다.

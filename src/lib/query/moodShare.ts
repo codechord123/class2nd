@@ -26,6 +26,7 @@ import { db } from "@/lib/firebase";
 import { textFlag } from "@/lib/textGuard";
 import { students } from "@/lib/roster";
 import { isWeekend, shiftDate, todayKST } from "@/lib/date";
+import { assertWritable } from "@/lib/archive";
 
 // ── 감정 단어 (예일대 RULER '무드미터' — 에너지 × 기분 4칸) ─────────────────────
 // 5학년 눈높이의 말로. '좋다/나쁘다' 두 칸 대신 정확한 이름을 붙이는 힘이 SEL의 첫 단계다.
@@ -258,6 +259,7 @@ export function useMoodCards(date: string, enabled = true) {
 export function usePostCard(date: string, myId: number | null) {
   const qc = useQueryClient();
   return async (word: string, color: MoodColor, note: string) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (myId == null) throw new Error("로그인이 필요해요.");
     const card: MoodCard = {
       sid: myId,
@@ -283,6 +285,7 @@ export function usePostCard(date: string, myId: number | null) {
 export function useReact(date: string, reactor: number | "teacher" | null) {
   const qc = useQueryClient();
   return async (card: MoodCard, kind: ReactionKey) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (reactor == null) throw new Error("로그인이 필요해요.");
     if (card.sid === reactor) return;
     const me = String(reactor);
@@ -308,6 +311,7 @@ export function useReact(date: string, reactor: number | "teacher" | null) {
 export function useDeleteCard(date: string) {
   const qc = useQueryClient();
   return async (sid: number) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     await deleteDoc(doc(db(), "moodShare", date, "cards", String(sid)));
     qc.setQueryData(cardsKey(date), (prev: MoodCard[] | undefined) =>
       (prev ?? []).filter((c) => c.sid !== sid)

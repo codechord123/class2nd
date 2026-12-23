@@ -10,14 +10,19 @@ import { TeamScreen } from "@/components/team/TeamScreen";
 import MyStatus from "@/components/home/MyStatus";
 import CustomLinks from "@/components/CustomLinks";
 import LiveQuestionCard from "@/components/menti/LiveQuestionCard";
+import ArchiveHome from "@/components/ArchiveHome";
+import { useArchived } from "@/lib/archive";
 
 export default function TodayPage() {
   const { role } = useSession();
   const router = useRouter();
+  const archived = useArchived();
   useEffect(() => {
     if (role === "teacher") router.replace("/teacher");
   }, [role, router]);
   if (role !== "student") return null;
+  // 📦 학기가 끝나면 오늘 할 일 대신 기록관 첫 화면 (lib/archive)
+  if (archived) return <ArchiveHome />;
   return (
     <div className="space-y-6">
       <LiveQuestionCard />

@@ -25,6 +25,7 @@ import { periodLabel, scheduleOfWeek, SEMESTER_START, TOTAL_WEEKS } from "@/lib/
 import { isWeekend, shiftDate, todayKST, weekOfDate } from "@/lib/date";
 import { studentById } from "@/lib/roster";
 import type { RoleKey, WeekSchedule, GroupAssignment } from "@/types";
+import { assertWritable } from "@/lib/archive";
 
 export interface SeatChangeRequest {
   id: string;
@@ -127,6 +128,7 @@ export function useCreateSeatRequest(myId: number | null) {
     occupant?: number | null; // 지금 그 자리의 주인 (화면에서 swap 반영해 계산)
     date?: string; // 📅 하루 신청이면 그 날짜 (내일)
   }) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (myId == null) throw new Error("로그인이 필요해요.");
     if (req.date) {
       if (req.date <= todayKST()) throw new Error("하루 자리 바꾸기는 내일 자리만 신청할 수 있어요.");

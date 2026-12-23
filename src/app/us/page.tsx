@@ -3,6 +3,7 @@
 //   🌤️ 우리 반 마음 날씨(익명) → 🧭 내 마음 이름 붙이기 → 💗 오늘의 마음 담벼락 → 📅 나의 감정 달력
 // 감정 체크 0~5(비공개)와는 별개다 — 여기서 나누는 건 아이가 '고른' 감정 단어뿐이다.
 // 설계 근거는 src/lib/query/moodShare.ts 머리말 참고.
+import { useArchived } from "@/lib/archive";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -55,7 +56,9 @@ export default function UsPage() {
   const { toast } = useFeedback();
   const { data: settings } = useSettings();
   const saveSettings = useSaveSettings();
-  const wallOpen = settings?.moodWallOpen !== false;
+  // 📦 기록관이면 학생에겐 담벼락을 닫힌 것으로 (선생님 스위치와 별개 — 설정은 그대로 둔다)
+  const archived = useArchived();
+  const wallOpen = settings?.moodWallOpen !== false && !archived;
 
   const { data: weather } = useWeather(today, !!role);
   const { data: cards, isLoading, error, isFetching } = useMoodCards(today, !!role && (wallOpen || isTeacher));

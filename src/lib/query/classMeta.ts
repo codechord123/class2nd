@@ -18,6 +18,7 @@ import { pingInbox } from "@/lib/query/inbox";
 import type { RoleKey } from "@/types";
 import { DEFAULT_PEER_CRITERIA } from "@/lib/peerCriteria";
 import { DEFAULT_EVENT_BOOST, type EventBoost } from "@/lib/eventBoost";
+import { assertWritable } from "@/lib/archive";
 
 // ── 오늘의 모둠 순위: classData/bestGroups = { [date]: { groupId(1위), chairId, ranking } } ──
 // ranking = [1위 모둠, 2위 모둠, …] — 집계에서 rankPoints(기본 5·4·3·2·1점) 배분.
@@ -276,6 +277,7 @@ export function useMyMenuRequests(myId: number | null) {
 export function useCreateMenuRequest(myId: number | null) {
   const qc = useQueryClient();
   return async (name: string, note: string) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     if (myId == null) throw new Error("로그인이 필요해요.");
     if (!name.trim()) throw new Error("원하는 메뉴 이름을 적어주세요.");
     try {
@@ -299,6 +301,7 @@ export function useCreateMenuRequest(myId: number | null) {
 export function useDeleteMenuRequest() {
   const qc = useQueryClient();
   return async (id: string) => {
+    assertWritable(); // 📦 기록관이면 학생 쓰기를 막는다 (lib/archive)
     await deleteDoc(doc(db(), "menuRequests", id));
     void qc.invalidateQueries({ queryKey: ["menuRequests"] });
   };
