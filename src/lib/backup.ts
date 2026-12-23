@@ -1,14 +1,15 @@
 "use client";
-// 🗄 전체 백업 공용 로직 — 수동 버튼(BackupPanel)과 주간 자동 백업(교사 접속 트리거)이 공유.
+// 🗄 전체 백업 공용 로직 — 수동 버튼(BackupPanel)과 일일 자동 백업(교사 접속 트리거)이 공유.
 //
-// 자동 백업 설계: 서버가 없는 구조라 '금요일 밤 10시 정각' 크론은 불가 — 대신 autoRun처럼
-// "금 22:00(KST)이 지난 뒤 첫 교사 접속"에 실행한다. 파일 자동 다운로드는 iOS 등에서
-// 제스처 없이는 조용히 막힐 수 있어, 자동분은 이 기기의 IndexedDB에 저장(어디서든 확실)하고
-// 파일로 내려받기는 패널 목록에서 버튼으로 한다 (제스처 → 모든 브라우저에서 안전).
-// 비용: 1회 = 전 문서 읽기(학기말 ~3–5천 읽기, 무료 한도 5만/일의 10% 미만) — 주 1회 무부담.
-import { collection, doc, getDocs, setDoc } from "firebase/firestore";
+// 자동 백업 설계: 서버가 없는 구조라 '정각' 크론은 불가 — 대신 autoRun처럼 "그날 첫 교사 접속"에 실행한다.
+// 파일 자동 다운로드는 iOS 등에서 제스처 없이는 조용히 막힐 수 있어, 자동분은 이 기기의 IndexedDB에
+// 저장(어디서든 확실)하고 파일로 내려받기는 패널 목록에서 버튼으로 한다 (제스처 → 모든 브라우저에서 안전).
+// 비용: 1회 = 전 문서 읽기 (2026-12-15 기준 2,512건 = 무료 한도 5만/일의 5%). 그래서 하루 한 번만 — 맨 아래 참고.
+import { collection, deleteField, doc, getDoc, getDocs, runTransaction, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { todayKST } from "@/lib/date";
+import { autoBackupRole, dayGap, type AutoBackupMarker, type AutoBackupRole } from "@/lib/backupRole";
+export type { AutoBackupMarker } from "@/lib/backupRole";
 
 export const BACKUP_COLLECTIONS = [
   "readingReports", // 감상문 전문 (가장 소중한 원본)
@@ -244,15 +245,95 @@ export async function downloadSnapshot(key: string): Promise<void> {
 
 // ── 일일 자동 백업 판정 — 그날(KST) 첫 교사 접속 (사용자 확정: 주 1회 → 매일) ──────
 // 서버가 없어 '정각 크론'은 불가 — 접속이 방아쇠라, 접속 없는 날은 건너뛴다.
-// 읽기 비용: 하루 1회 전 문서(~학기말 3-5천) = 무료 한도의 10% 미만.
-const MARKER = "class2nd-auto-backup-day"; // 이 기기 기준 (기기마다 보관 = 이중 안전)
+//
+// 📉 2026-12 읽기 줄이기 (사용자 "자동 백업 줄이기" — 12/7 무료 읽기 한도 초과 뒤 점검):
+//   예전엔 '기기마다' 그날 첫 접속에 전 문서를 읽었다 → 교실 컴퓨터·집 컴퓨터·휴대폰을 다 쓰는 날은 2,500 × 3.
+//   이제 **반 전체에서 하루 한 번**: `classData/autoBackup`을 트랜잭션으로 선점한 '먼저 연 기기'만 읽는다.
+//   · 다른 기기: 그 문서 1건만 읽고 건너뛴다 (그날은 다시 확인하지 않음).
+//   · 둘째 사본: 건너뛴 기기에 7일 넘은 백업뿐이고(없음 포함) 반 전체로도 7일 동안 둘째 사본이 없었으면 그 기기가
+//     한 번 더 받는다 — 스냅샷은 '이 기기 브라우저 안'에만 있어, 늘 먼저 여는 기기의 저장소가 지워지면
+//     (학교 컴퓨터 초기화 등) 백업이 어디에도 없게 되는 일을 막는다. 반 전체로 7일에 한 번이라 읽기는 하루 평균 +약 360건.
+//   · 맡은 기기가 10분 안에 못 끝내면(꺼짐·오류) 다음 접속 기기가 이어받고, 실패하면 자리를 바로 비운다.
+//   읽기 ≈ 하루 2,500 + (7일에 2,500) + 기기당 1  (예전: 2,500 × 그날 쓴 기기 수)
+const MARKER = "class2nd-auto-backup-day"; // 이 기기가 오늘 몫 판정을 끝냈는지
+const DEVICE_ID = "class2nd-backup-device"; // '이 기기에서 했는지' 표시용 임의 값 (개인 정보 아님)
+const markerRef = () => doc(db(), "classData", "autoBackup");
 
-/** 오늘 몫 자동 백업이 아직이면 실행 — 완료 시 메타 반환, 아니면 null */
+function deviceLabel(): string {
+  const ua = navigator.userAgent;
+  if (/iPhone/.test(ua)) return "아이폰";
+  if (/iPad/.test(ua)) return "아이패드";
+  if (/Android/.test(ua)) return /Mobile/.test(ua) ? "안드로이드 휴대폰" : "안드로이드 태블릿";
+  if (/Windows/.test(ua)) return "윈도우 컴퓨터";
+  if (/CrOS/.test(ua)) return "크롬북";
+  if (/Macintosh|Mac OS X/.test(ua)) return "맥";
+  return "다른 기기";
+}
+export function backupDeviceId(): string {
+  try {
+    let k = localStorage.getItem(DEVICE_ID);
+    if (!k) {
+      k = Math.random().toString(36).slice(2, 10);
+      localStorage.setItem(DEVICE_ID, k);
+    }
+    return k;
+  } catch {
+    return "";
+  }
+}
+/** 오늘 몫 자동 백업이 이 기기 차례면 실행 — 완료 시 메타 반환, 아니면 null */
 export async function runDailyAutoBackup(): Promise<SnapshotMeta | null> {
   const today = todayKST();
-  if (localStorage.getItem(MARKER) === today) return null; // 오늘 몫은 이미 저장됨
-  const payload = await collectBackup();
-  const meta = await saveSnapshotToDevice(payload); // 같은 날짜 키는 덮어씀
-  localStorage.setItem(MARKER, today);
-  return meta;
+  if (localStorage.getItem(MARKER) === today) return null; // 오늘 판정은 끝남 (읽기 0)
+  // 이 기기에 남은 가장 최근 스냅샷 — 기기 안 조회라 Firebase 읽기 0
+  const mine = (await listSnapshots().catch(() => [] as SnapshotMeta[]))[0];
+  const myGap = mine ? dayGap(mine.key, today) : Infinity;
+  const device = deviceLabel();
+  const deviceId = backupDeviceId();
+  let prevExtra: string | undefined;
+  // 판정은 순수 함수(lib/backupRole) — 여기선 표지를 읽고, 맡을 때 선점 표시만 같은 트랜잭션으로 남긴다
+  const role = await runTransaction(db(), async (tx): Promise<AutoBackupRole> => {
+    const m = ((await tx.get(markerRef())).data() ?? {}) as AutoBackupMarker;
+    const now = Date.now();
+    const r = autoBackupRole(m, today, now, myGap);
+    if (r === "daily") tx.set(markerRef(), { claimDay: today, claimAt: now }, { merge: true });
+    if (r === "extra") {
+      prevExtra = m.extraDay;
+      tx.set(markerRef(), { extraDay: today, extraDevice: device, extraDeviceId: deviceId }, { merge: true });
+    }
+    return r;
+  });
+  if (role === "wait") return null; // 표지를 남기지 않는다 — 다음에 선생님 화면을 열 때 다시 확인 (읽기 1)
+  if (role === "skip") {
+    localStorage.setItem(MARKER, today);
+    return null;
+  }
+  try {
+    const payload = await collectBackup();
+    const meta = await saveSnapshotToDevice(payload); // 같은 날짜 키는 덮어씀
+    if (role === "daily")
+      await setDoc(
+        markerRef(),
+        { day: today, at: Date.now(), device, deviceId, docCount: payload.docCount, claimDay: deleteField(), claimAt: deleteField() },
+        { merge: true }
+      );
+    localStorage.setItem(MARKER, today);
+    return meta;
+  } catch (e) {
+    // 맡았다가 실패 — 자리를 비워 다음 접속(이 기기든 다른 기기든)이 바로 다시 하게
+    await setDoc(
+      markerRef(),
+      role === "daily"
+        ? { claimDay: deleteField(), claimAt: deleteField() }
+        : { extraDay: prevExtra ?? deleteField(), extraDevice: deleteField(), extraDeviceId: deleteField() },
+      { merge: true }
+    ).catch(() => {});
+    throw e;
+  }
+}
+
+/** 백업 화면의 '오늘 자동 백업' 안내용 — 표지 문서 1건 */
+export async function fetchAutoBackupMarker(): Promise<AutoBackupMarker> {
+  const snap = await getDoc(markerRef());
+  return (snap.exists() ? (snap.data() as AutoBackupMarker) : {}) ?? {};
 }

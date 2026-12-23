@@ -1,15 +1,17 @@
 "use client";
 // 🗄 전체 백업 — 학기 기록 전체를 JSON으로 보관하는 금고 + 그 파일로 되돌리는 복원 도구.
 // · 수동: 버튼 한 번으로 파일 다운로드 (언제든)
-// · 자동: 매주 금요일 밤 10시(KST)가 지난 뒤 첫 교사 접속 때 이 기기에 스냅샷 저장
-//   (서버가 없어 '정각 크론'은 불가 — autoRun과 같은 접속 트리거 방식. 최근 8개 보관)
+// · 자동: 하루 한 번, 그날 선생님 화면을 먼저 연 기기에 스냅샷 저장 (다른 기기는 건너뛰고 7일에 한 번만 둘째 사본)
+//   (서버가 없어 '정각 크론'은 불가 — autoRun과 같은 접속 트리거 방식. 최근 14개 보관)
 // · 복원: 백업 JSON을 골라 컬렉션 단위로 되돌린다 (실사례 2026-07-20 이월 실버 유실 후 추가)
-// 읽기 비용: 1회 = 전 문서 (학기말 ~3–5천 읽기, 무료 한도의 10% 미만) — 주 1회 무부담.
+// 읽기 비용: 1회 = 전 문서 (2026-12 기준 약 2,500 = 무료 한도의 5%). 이 화면은 표지 문서 1건만 더 읽는다.
 import { useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { todayKST } from "@/lib/date";
 import {
   BACKUP_COLLECTIONS,
+  backupDeviceId,
+  fetchAutoBackupMarker,
   collectBackup,
   downloadBackup,
   downloadSnapshot,
@@ -59,6 +61,25 @@ export default function BackupPanel() {
   useEffect(() => {
     void listSnapshots().then(setSnaps).catch(() => {});
   }, [last]);
+
+  // 오늘 자동 백업이 어느 기기에 있는지 — 표지 문서 1건 (5분 캐시)
+  const { data: marker } = useQuery({ queryKey: ["autoBackupMarker"], queryFn: fetchAutoBackupMarker, staleTime: 5 * 60 * 1000 });
+  const today = todayKST();
+  const hm = (t?: number) => {
+    if (!t) return "";
+    const d = new Date(t);
+    return ` ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+  };
+  const todayNote = !marker
+    ? null
+    : marker.day === today
+      ? marker.deviceId && marker.deviceId === backupDeviceId()
+        ? { ok: true, text: `오늘 자동 백업: 이 기기에 저장했어요${hm(marker.at)} · 문서 ${marker.docCount ?? "?"}개` }
+        : {
+            ok: false,
+            text: `오늘 자동 백업: 다른 기기(${marker.device ?? "기기"})에 저장했어요${hm(marker.at)} — 이 기기에는 오늘 것이 없어요. 필요하면 아래 ‘지금 백업 파일 내려받기’.`,
+          }
+      : { ok: false, text: "오늘 자동 백업은 아직이에요 — 선생님 화면을 처음 여는 기기가 맡아요." };
 
   async function backup() {
     if (busy) return;
@@ -152,12 +173,19 @@ export default function BackupPanel() {
         언제든 되돌릴 수 있어요. (비밀번호 정보는 담기지 않아요)
       </p>
       <p className="mt-1.5 rounded-btn bg-success-weak px-3 py-2 text-xs text-success">
-        ⏰ <b>매일 첫 접속 때</b> 이 기기에 자동으로 JSON 스냅샷이 저장돼요 (최근 14일 보관).
+        ⏰ <b>하루 한 번</b>, 그날 선생님 화면을 <b>먼저 연 기기</b>에 자동으로 JSON 스냅샷이 저장돼요
+        (최근 14일 보관). 다른 기기는 읽기를 아끼려고 건너뛰고, <b>일주일에 한 번만</b> 따로 받아 둬요.
         초기화를 실행할 때도 삭제 직전에 백업 파일이 자동으로 내려받아져요.
       </p>
+      {todayNote && (
+        <p className={`mt-1.5 rounded-btn px-3 py-2 text-xs ${todayNote.ok ? "bg-ink-50 text-ink-700" : "bg-ink-50 text-ink-600"}`}>
+          {todayNote.ok ? "✓ " : ""}
+          {todayNote.text}
+        </p>
+      )}
       <p className="mt-1.5 rounded-btn bg-warn-weak px-3 py-2 text-xs text-warn">
-        💾 자동 스냅샷은 <b>이 기기 브라우저 안에만</b> 있어요 — 기기가 고장 나면 함께
-        사라져요. <b>한 달에 한 번은 파일로 내려받아</b> 구글 드라이브 등 다른 곳에도 보관해
+        💾 자동 스냅샷은 <b>그 기기 브라우저 안에만</b> 있어요 — 기기가 고장 나거나 초기화되면
+        함께 사라져요. <b>한 달에 한 번은 파일로 내려받아</b> 구글 드라이브 등 다른 곳에도 보관해
         주세요.
       </p>
       <button
