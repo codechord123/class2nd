@@ -67,7 +67,7 @@ export default function MoodCalendar({ data, today }: { data: MoodSelf | undefin
         {DOW.map((d, i) => (
           <span
             key={d}
-            className={`text-[11px] font-bold ${i === 0 ? "text-rose-400" : i === 6 ? "text-sky-400" : "text-ink-400"}`}
+            className={`text-[12px] font-bold ${i === 0 ? "text-rose-400" : i === 6 ? "text-sky-400" : "text-ink-400"}`}
           >
             {d}
           </span>
@@ -81,7 +81,7 @@ export default function MoodCalendar({ data, today }: { data: MoodSelf | undefin
             <button
               key={date}
               onClick={() => setPick(pick === date ? null : date)}
-              className={`press relative flex aspect-square flex-col items-center justify-center rounded-btn text-[10px] ${
+              className={`press relative flex aspect-square flex-col items-center justify-center rounded-btn text-[11.5px] ${
                 date === today ? "ring-2 ring-brand" : ""
               } ${pick === date ? "bg-brand-weak" : e ? "bg-ink-50" : ""} ${date > today ? "opacity-30" : ""}`}
             >
@@ -127,7 +127,7 @@ export default function MoodCalendar({ data, today }: { data: MoodSelf | undefin
           "이 달엔 아직 기록이 없어요. 오늘 화면에서 기분을 고르면 여기에 쌓여요."
         )}
       </p>
-      <p className="mt-1 text-[11px] text-ink-400">🔒 이 달력은 본인과 선생님만 볼 수 있어요.</p>
+      <p className="mt-1 text-[12px] text-ink-400">🔒 이 달력은 본인과 선생님만 볼 수 있어요.</p>
     </div>
   );
 }

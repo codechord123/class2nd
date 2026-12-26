@@ -18,7 +18,9 @@ export default function Collapsible({
     <section className={`rounded-card border border-ink-200 bg-white p-4 shadow-card ${className}`}>
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between font-bold"
+        aria-expanded={open}
+        // 누르는 곳 40px — 제목 글자 높이(24px)만으로는 태블릿에서 누르기 작았다 (2026-12 점검)
+        className="press -my-2 flex min-h-10 w-full items-center justify-between text-left font-bold"
       >
         <span>{title}</span>
         <span className="text-sm text-ink-400">{open ? "접기 ▲" : "펼치기 ▼"}</span>

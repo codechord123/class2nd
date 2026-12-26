@@ -236,7 +236,7 @@ function ReportBody({
                     (ok) => ok && void deleteComment(r, c.id)
                   )
                 }
-                className="shrink-0 self-center text-[11px] text-ink-400 hover:text-danger"
+                className="shrink-0 self-center text-[12px] text-ink-400 hover:text-danger"
               >
                 삭제
               </button>
@@ -278,7 +278,7 @@ function ReportBody({
           />
           {role !== "teacher" && text.trim() && (
             <span
-              className={`shrink-0 self-center text-[11px] font-bold tabular-nums ${
+              className={`shrink-0 self-center text-[12px] font-bold tabular-nums ${
                 text.replace(/\s+/g, "").length >= COMMENT_MIN ? "text-success" : "text-ink-400"
               }`}
             >
@@ -568,25 +568,25 @@ function ReadingPage() {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5 lg:justify-center">
                 {r.s1 ? (
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700">
+                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[12px] font-bold text-amber-700">
                     📚 1학기 기록
                   </span>
                 ) : (r.tags?.length ?? 0) > 0 ? (
                   r.tags!.map((t) => (
                     <span
                       key={t}
-                      className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700"
+                      className="rounded-full bg-emerald-100 px-2 py-0.5 text-[12px] font-bold text-emerald-700"
                     >
                       {t}
                     </span>
                   ))
                 ) : (
-                  <span className="rounded-full bg-ink-100 px-2 py-0.5 text-[11px] font-bold text-ink-400">
+                  <span className="rounded-full bg-ink-100 px-2 py-0.5 text-[12px] font-bold text-ink-400">
                     미분류
                   </span>
                 )}
                 {r.isPrivate && (
-                  <span className="rounded-full bg-warn-weak px-2 py-0.5 text-[11px] font-bold text-warn">
+                  <span className="rounded-full bg-warn-weak px-2 py-0.5 text-[12px] font-bold text-warn">
                     🔒 선생님만 보기
                   </span>
                 )}
@@ -610,7 +610,7 @@ function ReadingPage() {
                 </p>
               )}
               <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-ink-600 lg:justify-center">
-                <span className="rounded bg-brand-weak px-1.5 py-0.5 text-[11px] font-bold text-brand-strong">
+                <span className="rounded bg-brand-weak px-1.5 py-0.5 text-[12px] font-bold text-brand-strong">
                   {authorNameOf(r.studentId)}
                 </span>
                 {r.s1 ? (
@@ -845,7 +845,7 @@ function ReadingPage() {
                   <div className="flex w-full items-center gap-3 px-4 py-2.5">
                     <BookCover r={r} size="sm" locked />
                     <span className="flex min-w-0 flex-1 items-center gap-2">
-                      <span className="shrink-0 rounded bg-ink-100 px-1.5 py-0.5 text-[11px] font-bold text-ink-500">
+                      <span className="shrink-0 rounded bg-ink-100 px-1.5 py-0.5 text-[12px] font-bold text-ink-500">
                         {authorNameOf(r.studentId)}
                       </span>
                       <span className="text-sm font-bold text-ink-400">🔒 비공개 글</span>
@@ -872,7 +872,7 @@ function ReadingPage() {
                             if (sp.paste || sp.fast)
                               return (
                                 <span
-                                  className="shrink-0 rounded-full bg-rose-100 px-1.5 py-0.5 text-[11px] font-bold text-rose-700"
+                                  className="shrink-0 rounded-full bg-rose-100 px-1.5 py-0.5 text-[12px] font-bold text-rose-700"
                                   title={`복붙·AI 작성 의심${sp.fast ? " (빠른 작성)" : ""}`}
                                 >
                                   🚩 의심
@@ -881,7 +881,7 @@ function ReadingPage() {
                             if ((r.pasteCount ?? 0) > 0)
                               return (
                                 <span
-                                  className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-700"
+                                  className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[12px] font-bold text-amber-700"
                                   title={`붙여넣기 시도 ${r.pasteCount}회 · ${r.pastedChars ?? 0}자 (차단됨)`}
                                 >
                                   🚫 붙여넣기
@@ -890,7 +890,7 @@ function ReadingPage() {
                             if ((r.selfPasteCount ?? 0) > 0)
                               return (
                                 <span
-                                  className="shrink-0 rounded-full bg-sky-100 px-1.5 py-0.5 text-[11px] font-bold text-sky-700"
+                                  className="shrink-0 rounded-full bg-sky-100 px-1.5 py-0.5 text-[12px] font-bold text-sky-700"
                                   title={`자기 글 복사 ${r.selfPasteCount}회 · ${r.selfPastedChars ?? 0}자`}
                                 >
                                   ♻️
@@ -904,11 +904,11 @@ function ReadingPage() {
                       <span className="mt-1 flex items-center gap-1.5 text-xs text-ink-600">
                         {r.author && <span className="max-w-[9rem] truncate">{r.author}</span>}
                         {r.author && <span>·</span>}
-                        <span className="shrink-0 rounded bg-brand-weak px-1.5 py-0.5 text-[11px] font-bold text-brand-strong">
+                        <span className="shrink-0 rounded bg-brand-weak px-1.5 py-0.5 text-[12px] font-bold text-brand-strong">
                           {authorNameOf(r.studentId)}
                         </span>
                         {r.s1 ? (
-                          <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-700">
+                          <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[12px] font-bold text-amber-700">
                             1학기
                           </span>
                         ) : (
@@ -939,8 +939,8 @@ function ReadingPage() {
                       setPageSize(n);
                       setPage(1);
                     }}
-                    className={`press rounded-btn px-2.5 py-1 text-xs font-bold ${
-                      pageSize === n ? "bg-ink-700 text-white" : "bg-ink-100 text-ink-500"
+                    className={`press h-9 rounded-btn px-3 text-[13px] font-bold ${
+                      pageSize === n ? "bg-ink-700 text-white" : "bg-ink-100 text-ink-600"
                     }`}
                   >
                     {n}개

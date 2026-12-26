@@ -141,7 +141,7 @@ export function TeamScreen({ mode = "team", aside }: { mode?: "team" | "today"; 
       <div className="space-y-4">
         <EventBanner />
         <section className="rounded-card border border-ink-200 bg-white p-4 shadow-card">
-          <h2 className="text-lg font-bold">🤝 Team</h2>
+          <h2 className="text-lg font-bold">🤝 모둠</h2>
           <p className="mt-1 text-sm text-ink-500">
             선생님은 <b>교사</b> 탭에서 집계·오늘의 모둠 선정·칭찬 인쇄를 관리할 수 있어요.
           </p>
@@ -550,7 +550,7 @@ export function TeamScreen({ mode = "team", aside }: { mode?: "team" | "today"; 
                 }`}
               >
                 <span className="text-2xl leading-none">{face}</span>
-                <span className="text-[10px] font-bold text-ink-500">{v}</span>
+                <span className="text-[11.5px] font-bold text-ink-500">{v}</span>
               </button>
             ))}
           </div>
@@ -602,7 +602,7 @@ export function TeamScreen({ mode = "team", aside }: { mode?: "team" | "today"; 
             />
           ))}
         </ul>
-        <p className="mt-2 text-[11px] text-ink-400">
+        <p className="mt-2 text-[12px] text-ink-400">
           <b>안 건드린 친구는 0점</b> — 잘한 미션만 눌러 초록으로 켜면 돼요. 마이너스가 없어서
           평가를 안 해도 친구에게 손해가 없어요.
         </p>
@@ -859,7 +859,7 @@ export function TeamScreen({ mode = "team", aside }: { mode?: "team" | "today"; 
         </div>
         {/* 글자 수 힌트 — 10글자 미만이면 남은 글자, 충족하면 초록 체크 */}
         {compTo != null && (
-          <p className={`mt-1 text-[11px] ${compText.trim().length >= COMP_MIN ? "text-emerald-600" : "text-ink-400"}`}>
+          <p className={`mt-1 text-[12px] ${compText.trim().length >= COMP_MIN ? "text-emerald-600" : "text-ink-400"}`}>
             {compText.trim().length >= COMP_MIN
               ? `✓ 좋아요! (${compText.trim().length}글자)`
               : `${COMP_MIN}글자 이상 — ${COMP_MIN - compText.trim().length}글자 더 써주세요`}
@@ -921,7 +921,7 @@ export function TeamScreen({ mode = "team", aside }: { mode?: "team" | "today"; 
                 {sending ? "저장 중…" : "건의 보내기"}
               </button>
             </div>
-            <p className="mt-1 text-[11px] text-ink-400">
+            <p className="mt-1 text-[12px] text-ink-400">
               건의는 칭찬과 <b>따로</b> 보낼 수 있어요.
               <b className="text-sky-600"> 다음 날 그 친구에게 내 이름과 함께 보여요</b> — 예의
               바르고 다정하게 부탁해요!
@@ -1174,7 +1174,7 @@ export function TeamScreen({ mode = "team", aside }: { mode?: "team" | "today"; 
                           {x.done ? "✓" : ""}
                         </span>
                         <span className={`flex-1 ${x.done ? "text-ink-400" : ""}`}>{x.label}</span>
-                        {x.done === undefined && <span className="text-[11px] font-bold text-ink-400">선택</span>}
+                        {x.done === undefined && <span className="text-[12px] font-bold text-ink-400">선택</span>}
                       </button>
                     </li>
                   );
@@ -1207,7 +1207,7 @@ export function TeamScreen({ mode = "team", aside }: { mode?: "team" | "today"; 
       <section className="rounded-card border border-ink-200 bg-white p-4 shadow-card">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-bold text-ink-900">
-            🤝 Team · {myGroup.groupId}모둠
+            🤝 {myGroup.groupId}모둠
           </h2>
           <span className="text-xs text-ink-400">{week}주차 · {date}</span>
         </div>
@@ -1303,7 +1303,7 @@ export function TeamScreen({ mode = "team", aside }: { mode?: "team" | "today"; 
                     style={{ width: `${Math.max((prog / 25) * 100, prog > 0 ? 6 : 0)}%` }}
                   />
                 </span>
-                <span className="absolute inset-0 grid place-items-center text-[11px] font-bold text-ink-700">
+                <span className="absolute inset-0 grid place-items-center text-[12px] font-bold text-ink-700">
                   🥈 다음 실버까지 {25 - prog}점 ({prog}/25)
                 </span>
                 <JuiceBurst
@@ -1313,7 +1313,7 @@ export function TeamScreen({ mode = "team", aside }: { mode?: "team" | "today"; 
                 />
               </button>
               {earned > 0 && (
-                <p className="mt-1 text-center text-[11px] text-ink-400">
+                <p className="mt-1 text-center text-[12px] text-ink-400">
                   지금까지 점수로 받은 실버 {earned}개 — 25점마다 자동으로 지급돼요
                 </p>
               )}

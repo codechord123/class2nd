@@ -92,7 +92,7 @@ export default function ReceivedNotes({ studentId }: { studentId: number }) {
           )}
         </div>
       )}
-      <p className="mt-3 text-[11px] text-ink-400">
+      <p className="mt-3 text-[12px] text-ink-400">
         칭찬·건의는 선생님 집계 후에 보여요 — ◀ ▶ 로 지난 날짜도 볼 수 있어요.
       </p>
     </section>

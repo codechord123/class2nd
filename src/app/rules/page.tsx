@@ -457,8 +457,8 @@ export default function RulesPage() {
             >
               <span className="text-2xl">{d.emoji}</span>
               <span className="text-sm font-bold text-ink-900">{d.key}</span>
-              <span className="text-[11px] text-ink-500">{d.role} 지킴이</span>
-              <span className="tnum mt-0.5 rounded-full bg-brand-weak px-2 py-0.5 text-[11px] font-bold text-brand-strong">
+              <span className="text-[12px] text-ink-500">{d.role} 지킴이</span>
+              <span className="tnum mt-0.5 rounded-full bg-brand-weak px-2 py-0.5 text-[12px] font-bold text-brand-strong">
                 {count}조
               </span>
             </button>
@@ -564,7 +564,7 @@ export default function RulesPage() {
               title="아직 헌법이 없어요"
               desc="헌법은 우리 반 투표로 만들어져요 — 첫 규칙을 우리 손으로!"
               action={
-                <a href="/vote" className="press rounded-btn bg-brand px-4 py-2 text-xs font-bold text-white">
+                <a href="/vote" className="press inline-flex h-10 items-center rounded-btn bg-brand px-4 text-[13px] font-bold text-white">
                   🗳 투표하러 가기
                 </a>
               }

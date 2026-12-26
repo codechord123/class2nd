@@ -111,7 +111,7 @@ export default function ReceivedPeerEval({
                 {it.checks.map((ok, i) => (
                   <p key={i} className="flex items-center gap-1.5 text-[13px] text-ink-700">
                     <span
-                      className={`grid h-4 w-4 shrink-0 place-items-center rounded-full text-[10px] font-extrabold ${
+                      className={`grid h-4 w-4 shrink-0 place-items-center rounded-full text-[11.5px] font-extrabold ${
                         ok ? "bg-success text-white" : "bg-ink-200 text-ink-500"
                       }`}
                     >
@@ -123,7 +123,7 @@ export default function ReceivedPeerEval({
               </div>
               {!readOnly &&
                 (already ? (
-                  <p className="mt-1.5 text-[11px] font-bold text-brand">✓ 이의제기 접수됨</p>
+                  <p className="mt-1.5 text-[12px] font-bold text-brand">✓ 이의제기 접수됨</p>
                 ) : openFrom === it.from ? (
                   <div className="mt-2 flex items-center gap-1.5">
                     <input
@@ -157,7 +157,7 @@ export default function ReceivedPeerEval({
                       setOpenFrom(it.from);
                       setReason("");
                     }}
-                    className="mt-1.5 text-[11px] font-bold text-ink-400 underline-offset-2 hover:text-ink-600 hover:underline"
+                    className="mt-1.5 text-[12px] font-bold text-ink-400 underline-offset-2 hover:text-ink-600 hover:underline"
                   >
                     🙋 이의제기
                   </button>

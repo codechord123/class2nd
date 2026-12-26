@@ -86,12 +86,21 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 }
 
 // ───────────────────────── 사이드바 (md+) ─────────────────────────
+// 낮은 화면에서 줄 높이를 줄이는 클래스 — 선생님은 mid(870px↓), 학생은 short(720px↓). (Tailwind가 찾도록 글자 그대로 적는다)
+const TIGHT = {
+  teacher: { head: "mid:pb-2 mid:pt-3", nav: "mid:pb-3", divider: "mid:mt-1 mid:pt-1", group: "mid:h-9", child: "mid:h-7", user: "mid:space-y-0 mid:py-1.5" },
+  student: { head: "short:pb-2 short:pt-3", nav: "short:pb-3", divider: "short:mt-1 short:pt-1", group: "short:h-9", child: "short:h-7", user: "short:space-y-0 short:py-1.5" },
+} as const;
+
 function Sidebar() {
   const { groups, active, pathname, t, role } = useNav();
+  const tight = TIGHT[role === "teacher" ? "teacher" : "student"];
   const unseen = useUnseenCount(role === "teacher");
   return (
     <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-ink-200 bg-ink-50/60 md:flex">
-      <div className="flex items-center justify-between gap-2 pb-4 pl-5 pr-3 pt-6">
+      {/* short: = 화면 높이 720px 아래 (구형 1366×768 데스크탑의 브라우저 화면 ≈ 650px) — 줄 높이를 줄여 메뉴가 잘리지 않게.
+          2026-12 점검: 그 높이에서 학생은 '안내'가, 선생님은 '생활' 묶음이 통째로 화면 밖이었다. */}
+      <div className={`flex items-center justify-between gap-2 pb-4 pl-5 pr-3 pt-6 ${tight.head}`}>
         <Link href={role === "teacher" ? "/teacher" : "/"} className="flex min-w-0 items-center gap-2.5">
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-ink-900 text-[14px] font-bold text-white">학</span>
           <span className="leading-tight">
@@ -102,17 +111,25 @@ function Sidebar() {
         {/* 🔎 찾기 — 이름으로 화면·설정 칸까지 (선생님만, Ctrl+K) */}
         {role === "teacher" && <FindField />}
       </div>
-      <nav aria-label="주 메뉴" className="flex-1 overflow-y-auto px-3 pb-4">
+      {/* 아래에 메뉴가 더 있으면(스크롤) 끝이 흐려 보이게 — 잘린 줄 모르고 지나치지 않도록. 맨 아래 여백(12px↑)만 흐려져 다 보일 땐 티가 안 난다. */}
+      <nav
+        aria-label="주 메뉴"
+        className={`flex-1 overflow-y-auto px-3 pb-4 ${tight.nav}`}
+        style={{
+          maskImage: "linear-gradient(to bottom, #000 calc(100% - 12px), transparent)",
+          WebkitMaskImage: "linear-gradient(to bottom, #000 calc(100% - 12px), transparent)",
+        }}
+      >
         <ul className="space-y-0.5">
           {groups.map((g, i) => {
             const on = g === active;
             const divider = i > 0 && (g.children || groups[i - 1].children); // 묶음 앞뒤로 가는 선 — 덩어리가 보이게
             return (
-              <li key={g.href} className={divider ? "mt-2 border-t border-ink-200/70 pt-2" : ""}>
+              <li key={g.href} className={divider ? `mt-2 border-t border-ink-200/70 pt-2 ${tight.divider}` : ""}>
                 <Link
                   href={groupHref(g)}
                   aria-current={on && !g.children ? "page" : undefined}
-                  className={`flex h-10 items-center gap-3 rounded-[10px] px-3 text-[15px] transition-colors ${
+                  className={`flex h-10 items-center gap-3 rounded-[10px] px-3 text-[15px] transition-colors ${tight.group} ${
                     on
                       ? g.children
                         ? "font-bold text-ink-900"
@@ -125,7 +142,8 @@ function Sidebar() {
                   {g.teacherOnly && unseen > 0 && <Badge n={unseen} />}
                 </Link>
                 {g.children && (
-                  <ul className="mb-1 ml-[22px] border-l border-ink-200 pl-3">
+                  // 낮은 화면의 선생님: 지금 있는 묶음과 '선생님' 묶음만 펼친다 (나머지는 묶음 이름을 누르면 열린다) — 그래야 한 화면에 들어온다
+                  <ul className={`mb-1 ml-[22px] border-l border-ink-200 pl-3 ${role === "teacher" && !on && !g.teacherOnly ? "short:hidden" : ""}`}>
                     {g.children.map((c) => {
                       const cOn = matches(c, pathname, t);
                       return (
@@ -133,7 +151,7 @@ function Sidebar() {
                           <Link
                             href={c.href}
                             aria-current={cOn ? "page" : undefined}
-                            className={`-ml-[13px] flex h-8 items-center gap-2 border-l-2 pl-3 text-[13.5px] transition-colors ${
+                            className={`-ml-[13px] flex h-8 items-center gap-2 border-l-2 pl-3 text-[13.5px] transition-colors ${tight.child} ${
                               cOn
                                 ? "border-ink-900 font-bold text-ink-900"
                                 : "border-transparent text-ink-500 hover:text-ink-900"
@@ -172,7 +190,7 @@ function UserPanel({ compact = false }: { compact?: boolean }) {
   const label = role === "teacher" ? "선생님" : (studentById.get(studentId ?? 0)?.name ?? "학생");
   const btn = "press flex h-9 items-center gap-2 rounded-[8px] px-2.5 text-[13px] text-ink-600 hover:bg-ink-100 hover:text-ink-900";
   return (
-    <div className={compact ? "space-y-1" : "space-y-1 border-t border-ink-200 px-3 py-3"}>
+    <div className={compact ? "space-y-1" : `space-y-1 border-t border-ink-200 px-3 py-3 ${TIGHT[role === "teacher" ? "teacher" : "student"].user}`}>
       <div className="flex items-center gap-2.5 px-2 py-1">
         <span className="grid h-8 w-8 place-items-center rounded-full bg-ink-200 text-[12px] font-bold text-ink-800">
           {nameInitial(label)}

@@ -28,7 +28,7 @@ export default function SeatGrid({
             <div className="flex items-center justify-between gap-1">
               <h3 className="text-base font-extrabold text-ink-900">{g.groupId}모둠</h3>
               {mine && (
-                <span className="shrink-0 rounded-full bg-brand px-2 py-0.5 text-[11px] font-bold text-white">
+                <span className="shrink-0 rounded-full bg-brand px-2 py-0.5 text-[12px] font-bold text-white">
                   우리 모둠
                 </span>
               )}
@@ -39,7 +39,7 @@ export default function SeatGrid({
                 <span className="min-w-0 flex-1 truncate font-bold text-ink-900">
                   {studentById.get(g.chair)?.name}
                 </span>
-                <span className="shrink-0 text-[11px] font-medium text-ink-500">소통</span>
+                <span className="shrink-0 text-[12px] font-medium text-ink-500">소통</span>
               </li>
               {g.members.map((m) => {
                 const isMe = m.studentId === myStudentId;
@@ -51,7 +51,7 @@ export default function SeatGrid({
                     >
                       {studentById.get(m.studentId)?.name}
                     </span>
-                    <span className="shrink-0 text-[11px] font-medium text-ink-500">{m.role}</span>
+                    <span className="shrink-0 text-[12px] font-medium text-ink-500">{m.role}</span>
                   </li>
                 );
               })}

@@ -114,7 +114,7 @@ export default function LettersPage() {
         action={
           <Link
             href="/"
-            className="press rounded-btn bg-ink-100 px-3 py-1.5 text-xs font-bold text-ink-600"
+            className="press inline-flex h-9 items-center rounded-btn bg-ink-100 px-3.5 text-[13px] font-bold text-ink-700"
           >
             홈으로
           </Link>

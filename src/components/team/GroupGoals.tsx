@@ -252,21 +252,21 @@ export default function GroupGoals({ myStudentId }: { myStudentId?: number | nul
                         {v}점
                       </span>
                       {yMission.has(Number(g)) && (
-                        <span className="shrink-0 rounded-full bg-pink-100 px-1.5 py-0.5 text-[10px] font-bold text-pink-600">
+                        <span className="shrink-0 rounded-full bg-pink-100 px-1.5 py-0.5 text-[11.5px] font-bold text-pink-600">
                           🎯 미션
                         </span>
                       )}
                     </div>
                   ))}
               </div>
-              <p className="mt-1 text-[11px] text-ink-400">
+              <p className="mt-1 text-[12px] text-ink-400">
                 👑 = 오늘의 모둠 (그날 총점 합계 1위) · 🎯 = 칭찬 미션 달성
               </p>
             </div>
           )}
         </div>
       )}
-      <p className="mt-3 text-[11px] text-ink-400">
+      <p className="mt-3 text-[12px] text-ink-400">
         모둠 점수 = <b>선생님 순위(모둠당 1회) + 칭찬 미션(달성 시 +1) + 독서 + 보너스</b>.
         서로 주고받는 부서장 평가·득표·MVP는 <b>개인 점수에만</b> 들어가요 — 몰아주기로는
         모둠 순위가 안 바뀌어요! ({students.length}명 · 현재 모둠 기준)

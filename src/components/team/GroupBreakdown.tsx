@@ -122,7 +122,7 @@ export default function GroupBreakdown({
                     return (
                       <span
                         key={p.key}
-                        className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
+                        className={`rounded-full px-1.5 py-0.5 text-[12px] font-bold ${
                           v > 0
                             ? "bg-white text-brand-strong"
                             : v < 0
@@ -135,18 +135,18 @@ export default function GroupBreakdown({
                     );
                   })}
                   {streakOf(g.groupId) > 0 && (
-                    <span className="rounded-full bg-pink-100 px-1.5 py-0.5 text-[11px] font-bold text-pink-600">
+                    <span className="rounded-full bg-pink-100 px-1.5 py-0.5 text-[12px] font-bold text-pink-600">
                       🔥 미션 연속 <b className="tnum">+{streakOf(g.groupId)}</b>
                     </span>
                   )}
                   {allDoneSet.has(g.groupId) && (
-                    <span className="rounded-full bg-brand-weak px-1.5 py-0.5 text-[11px] font-bold text-brand-strong">
+                    <span className="rounded-full bg-brand-weak px-1.5 py-0.5 text-[12px] font-bold text-brand-strong">
                       📌 전원 할 일 완주 <b className="tnum">+1</b>
                     </span>
                   )}
                 </div>
                 {personal.length > 0 && (
-                  <p className="mt-1 text-[10px] text-ink-400">
+                  <p className="mt-1 text-[11.5px] text-ink-400">
                     개인 점수에만:{" "}
                     {personal
                       .map((p) => {
@@ -160,7 +160,7 @@ export default function GroupBreakdown({
             );
           })}
       </div>
-      <p className="mt-2 text-[11px] text-ink-400">
+      <p className="mt-2 text-[12px] text-ink-400">
         모둠 점수 = <b>선생님 순위(1회) + 칭찬 미션(달성 +1) + 🔥 미션 연속 + 📌 전원 할 일
         완주 + 독서 + 보너스</b>. 서로 주고받는 평가·득표·페어플레이·MVP는 개인 점수에만
         들어가요 — 몰아주기 방지!

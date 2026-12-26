@@ -252,7 +252,7 @@ export default function SeatsPage() {
                 }`}
               >
                 {pd.period}기
-                <span className="block text-[10px] opacity-70">
+                <span className="block text-[11.5px] opacity-70">
                   {pd.first.week === lastWeek ? `${pd.first.week}주` : `${pd.first.week}·${lastWeek}주`}
                 </span>
               </button>

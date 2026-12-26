@@ -17,13 +17,13 @@ export default function VoteBoardTabs({
   return (
     // 3단계(페이지 안) 메뉴 — 위 하위 메뉴(우리 반 › 투표·건의)와 구분되게 세그먼트 모양으로
     <div className="mb-4 -mx-4 overflow-x-auto px-4">
-      <div className="flex w-max gap-0.5 rounded-[10px] bg-ink-200/70 p-[3px] text-[13px] font-bold">
+      <div className="flex w-max gap-0.5 rounded-[12px] bg-ink-200/70 p-[3px] text-[14px] font-bold">
         {items.map((it) => (
           <Link
             key={it.key}
             href={it.href}
             aria-current={current === it.key ? "page" : undefined}
-            className={`press shrink-0 rounded-[8px] px-4 py-1.5 transition-colors ${
+            className={`press inline-flex min-h-[40px] shrink-0 items-center rounded-[9px] px-4 transition-colors ${
               current === it.key
                 ? "bg-white text-ink-900 shadow-[0_1px_3px_rgba(0,0,0,0.12),0_0_0_0.5px_rgba(0,0,0,0.04)]"
                 : "text-ink-600 hover:text-ink-900"

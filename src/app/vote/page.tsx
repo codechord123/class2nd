@@ -57,19 +57,19 @@ function PollCard({ poll, onDone }: { poll: Poll; onDone?: () => void }) {
           <h4 className="font-bold">
             {poll.title}{" "}
             <span
-              className={`ml-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+              className={`ml-1 rounded-full px-2 py-0.5 text-[11.5px] font-bold ${
                 closed ? "bg-ink-200 text-ink-500" : "bg-success-weak text-success"
               }`}
             >
               {closed ? "마감" : "진행 중"}
             </span>
             {poll.multi && (
-              <span className="ml-1 rounded-full bg-brand-weak px-2 py-0.5 text-[10px] font-bold text-brand-strong">
+              <span className="ml-1 rounded-full bg-brand-weak px-2 py-0.5 text-[11.5px] font-bold text-brand-strong">
                 복수선택
               </span>
             )}
             {poll.anonymous && (
-              <span className="ml-1 rounded-full bg-ink-100 px-2 py-0.5 text-[10px] font-bold text-ink-500">
+              <span className="ml-1 rounded-full bg-ink-100 px-2 py-0.5 text-[11.5px] font-bold text-ink-500">
                 익명
               </span>
             )}
@@ -113,7 +113,7 @@ function PollCard({ poll, onDone }: { poll: Poll; onDone?: () => void }) {
             placeholder="설명 (선택)"
             className="w-full rounded-btn border border-ink-300 px-3 py-2.5 text-[15px] focus:border-brand focus:outline-none"
           />
-          <p className="text-[11px] text-ink-400">선택지와 표는 공정성을 위해 수정할 수 없어요.</p>
+          <p className="text-[12px] text-ink-400">선택지와 표는 공정성을 위해 수정할 수 없어요.</p>
           <div className="flex gap-2">
             <button
               onClick={async () => {
@@ -446,7 +446,7 @@ function PollRow({ p, myId, onOpen }: { p: Poll; myId: number | null; onOpen: ()
       <span className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1.5">
           <span
-            className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+            className={`shrink-0 rounded-full px-2 py-0.5 text-[12px] font-bold ${
               closed ? "bg-ink-200 text-ink-500" : "bg-success-weak text-success"
             }`}
           >
@@ -454,12 +454,12 @@ function PollRow({ p, myId, onOpen }: { p: Poll; myId: number | null; onOpen: ()
           </span>
           {/* 긴 제목이 잘리지 않게 2줄까지 표시 (모바일 폭 대응) */}
           <b className="line-clamp-2 min-w-0 text-[15px] text-ink-900">{p.title}</b>
-          {p.multi && <span className="shrink-0 text-[10px] text-ink-400">복수</span>}
-          {p.anonymous && <span className="shrink-0 text-[10px] text-ink-400">익명</span>}
+          {p.multi && <span className="shrink-0 text-[11.5px] text-ink-400">복수</span>}
+          {p.anonymous && <span className="shrink-0 text-[11.5px] text-ink-400">익명</span>}
         </span>
         <span className="flex shrink-0 items-center gap-1.5 text-xs text-ink-600">
           {iVoted && <span className="font-bold text-success">✓내 투표</span>}
-          <span className="rounded bg-brand-weak px-1.5 py-0.5 text-[11px] font-bold text-brand-strong">
+          <span className="rounded bg-brand-weak px-1.5 py-0.5 text-[12px] font-bold text-brand-strong">
             {author}
           </span>
           <span className="tnum">👥{voterIds.length}</span>
@@ -468,7 +468,7 @@ function PollRow({ p, myId, onOpen }: { p: Poll; myId: number | null; onOpen: ()
       {/* 선두 옵션 미리보기 — 내가 투표했거나 마감된 것만 (투표 전 판세 노출 = 따라 찍기 유발) */}
       {total > 0 && (iVoted || closed) && (
         <span className="mt-1.5 block">
-          <span className="flex items-center justify-between text-[11px] text-ink-500">
+          <span className="flex items-center justify-between text-[12px] text-ink-500">
             <span className="truncate">
               {closed && "🏆 "}1위 · {p.options[topIdx]}
             </span>
@@ -521,12 +521,12 @@ export default function VotePage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="🔍 검색"
-              className="w-32 rounded-btn border border-ink-200 px-3 py-1.5 text-sm"
+              className="h-10 w-36 rounded-btn border border-ink-200 px-3 text-sm"
             />
             {!archived && (
               <button
                 onClick={() => setShowForm((v) => !v)}
-                className="press rounded-btn bg-brand px-3 py-1.5 text-sm font-bold text-white"
+                className="press h-10 rounded-btn bg-brand px-4 text-sm font-bold text-white"
               >
                 {showForm ? "닫기" : "✏️ 투표 만들기"}
               </button>

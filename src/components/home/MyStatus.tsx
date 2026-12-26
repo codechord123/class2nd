@@ -36,9 +36,9 @@ function Stat({ label, value, sub, tone = "slate" }: { label: string; value: Rea
   const s = toneStyle[tone];
   return (
     <div className={`rounded-btn px-2 py-2.5 text-center ${s.tile}`}>
-      <p className="text-[11px] leading-tight text-ink-600">{label}</p>
+      <p className="text-[12px] leading-tight text-ink-600">{label}</p>
       <p className={`tnum text-xl font-extrabold leading-tight ${s.value}`}>{value}</p>
-      {sub && <p className="text-[10px] leading-tight text-ink-400">{sub}</p>}
+      {sub && <p className="text-[11.5px] leading-tight text-ink-400">{sub}</p>}
     </div>
   );
 }
@@ -143,7 +143,7 @@ export default function MyStatus({ variant = "home" }: { variant?: "home" | "asi
           <ReadingAlert />
         </div>
       )}
-      <p className="mt-2 text-center text-[11px] text-emerald-700">💚 {cheer}</p>
+      <p className="mt-2 text-center text-[12px] text-emerald-700">💚 {cheer}</p>
     </section>
   );
 
@@ -522,7 +522,7 @@ export default function MyStatus({ variant = "home" }: { variant?: "home" | "asi
         </div>
         {/* 📌 완주 보너스 안내 — 독서는 '오늘 1권'이 기준 (주간 미션과 별개) */}
         {evalOpen && (
-          <p className="mt-1 text-[11px] text-ink-400">
+          <p className="mt-1 text-[12px] text-ink-400">
             💡 할 일 5개(상점 제외, 독서는 <b>오늘 1권</b>)를 다 하면 <b>+1점</b> — 모둠
             전원이 다 하면 <b>모둠 점수 +1</b> 더!
           </p>
@@ -545,7 +545,7 @@ export default function MyStatus({ variant = "home" }: { variant?: "home" | "asi
                 {t.label}
               </p>
               <p
-                className={`mt-0.5 text-[11px] font-bold ${
+                className={`mt-0.5 text-[12px] font-bold ${
                   t.done ? "badge-pop text-success" : "text-brand"
                 }`}
               >

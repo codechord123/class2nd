@@ -460,21 +460,21 @@ export default function WriteSheet({
                 <button
                   type="button"
                   onClick={presetGuided}
-                  className="press rounded-btn bg-white px-2.5 py-1 text-[11px] font-bold text-ink-600 ring-1 ring-ink-200"
+                  className="press rounded-btn bg-white px-2.5 py-1 text-[12px] font-bold text-ink-600 ring-1 ring-ink-200"
                 >
                   📚 가이드 작성
                 </button>
                 <button
                   type="button"
                   onClick={presetFree}
-                  className="press rounded-btn bg-white px-2.5 py-1 text-[11px] font-bold text-ink-600 ring-1 ring-ink-200"
+                  className="press rounded-btn bg-white px-2.5 py-1 text-[12px] font-bold text-ink-600 ring-1 ring-ink-200"
                 >
                   🖊️ 자유 작성
                 </button>
                 <button
                   type="button"
                   onClick={presetReview}
-                  className="press rounded-btn bg-white px-2.5 py-1 text-[11px] font-bold text-ink-600 ring-1 ring-ink-200"
+                  className="press rounded-btn bg-white px-2.5 py-1 text-[12px] font-bold text-ink-600 ring-1 ring-ink-200"
                 >
                   📝 서평 작성
                 </button>
@@ -502,7 +502,7 @@ export default function WriteSheet({
                 );
               })}
             </div>
-            <p className="mt-1.5 text-[10px] text-ink-400">
+            <p className="mt-1.5 text-[11.5px] text-ink-400">
               체크를 꺼도 이미 쓴 내용은 지워지지 않아요 (● 표시). 자유 작성은 틀 없이 한 칸에 쭉, 서평 작성은 책소개·줄거리·인상적인 부분·평가 순서로 써요.
             </p>
           </div>
@@ -519,7 +519,7 @@ export default function WriteSheet({
                         e.preventDefault(); // 라벨 클릭이 입력 칸으로 가지 않게
                         setExampleOf((x) => (x === s.key ? null : s.key));
                       }}
-                      className="rounded-full bg-ink-100 px-2 py-0.5 text-[11px] font-bold text-ink-600 hover:bg-ink-200"
+                      className="rounded-full bg-ink-100 px-2 py-0.5 text-[12px] font-bold text-ink-600 hover:bg-ink-200"
                     >
                       {exampleOf === s.key ? "예시 닫기" : "예시"}
                     </button>
@@ -531,7 +531,7 @@ export default function WriteSheet({
                     <b className="text-ink-800">✏️ {GUIDE_TIPS[s.key]}</b>
                     <br />
                     {GUIDE_EXAMPLES[s.key]}
-                    <span className="mt-1 block text-[11px] text-ink-400">예시 책: 흥부와 놀부 — 내 책, 내 생각으로 써요</span>
+                    <span className="mt-1 block text-[12px] text-ink-400">예시 책: 흥부와 놀부 — 내 책, 내 생각으로 써요</span>
                   </span>
                 )}
                 <Textarea

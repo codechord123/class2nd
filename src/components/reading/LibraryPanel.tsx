@@ -127,20 +127,20 @@ function DueBadge({
 }) {
   if (l.returned)
     return (
-      <span className="rounded-full bg-ink-100 px-2 py-0.5 text-[11px] font-bold text-ink-500">
+      <span className="rounded-full bg-ink-100 px-2 py-0.5 text-[12px] font-bold text-ink-500">
         {md(l.returned)} 반납
       </span>
     );
   if (l.lost)
     return (
-      <span className="rounded-full bg-ink-800 px-2 py-0.5 text-[11px] font-bold text-white">
+      <span className="rounded-full bg-ink-800 px-2 py-0.5 text-[12px] font-bold text-white">
         분실
       </span>
     );
   const late = lateDays(l, today, holidays);
   if (late > 0)
     return (
-      <span className="rounded-full bg-danger px-2 py-0.5 text-[11px] font-bold text-white">
+      <span className="rounded-full bg-danger px-2 py-0.5 text-[12px] font-bold text-white">
         연체 {late}일 ·{" "}
         {mode === "daily" ? `하루 −${penalty}점` : `−${penalty}점`}
       </span>
@@ -148,7 +148,7 @@ function DueBadge({
   const left = daysLeft(l.due, today);
   return (
     <span
-      className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+      className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${
         left <= 1 ? "bg-warn-weak text-warn" : "bg-brand-weak text-brand-strong"
       }`}
     >
@@ -499,7 +499,7 @@ export default function LibraryPanel({
                         mode={rules.mode}
                       />
                     </div>
-                    <p className="mt-1 text-[11px] text-ink-500">
+                    <p className="mt-1 text-[12px] text-ink-500">
                       빌릴 때 상태: <b>{condLabel(l.condOut)}</b> — 돌려줄 때
                       다시 확인해요. 소중히 읽어 주세요!
                     </p>
@@ -625,7 +625,7 @@ export default function LibraryPanel({
                       <span className="min-w-0 flex-1 truncate">
                         《{l.title}》
                       </span>
-                      <span className="text-[11px] font-bold text-warn">
+                      <span className="text-[12px] font-bold text-warn">
                         {newDamage(l.condOut, l.condIn).join(" · ")}
                       </span>
                       <span className="text-ink-300">›</span>
@@ -770,7 +770,7 @@ export default function LibraryPanel({
                 {active?.length ?? 0}권
               </span>
               {overdue.length > 0 && (
-                <span className="ml-2 rounded-full bg-danger px-2 py-0.5 text-[11px] text-white">
+                <span className="ml-2 rounded-full bg-danger px-2 py-0.5 text-[12px] text-white">
                   연체 {overdue.length}
                 </span>
               )}
@@ -821,11 +821,11 @@ export default function LibraryPanel({
                   </div>
                   {/* 2줄: 언제·기한 + 처리 버튼 */}
                   <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                    <span className="text-[11px] text-ink-400">
+                    <span className="text-[12px] text-ink-400">
                       {md(l.out)} 대출{l.ext ? " · 연장" : ""}
                     </span>
                     {l.condOut.length > 0 && (
-                      <span className="rounded-full bg-warn-weak px-2 py-0.5 text-[11px] font-bold text-warn">
+                      <span className="rounded-full bg-warn-weak px-2 py-0.5 text-[12px] font-bold text-warn">
                         빌릴 때 {condLabel(l.condOut)}
                       </span>
                     )}
@@ -947,7 +947,7 @@ export default function LibraryPanel({
                       onClick={() => setDetailId(l.id)}
                       className="press flex w-full flex-wrap items-center gap-2 rounded-btn bg-ink-50 px-2.5 py-1.5 text-left hover:bg-ink-100"
                     >
-                      <span className="tnum text-[11px] text-ink-400">
+                      <span className="tnum text-[12px] text-ink-400">
                         {md(l.out)}
                       </span>
                       <b className="text-ink-700">{nm(l.sid)}</b>
@@ -955,7 +955,7 @@ export default function LibraryPanel({
                         《{l.title}》
                       </span>
                       {newDamage(l.condOut, l.condIn).length > 0 && (
-                        <span className="rounded-full bg-warn-weak px-2 py-0.5 text-[11px] font-bold text-warn">
+                        <span className="rounded-full bg-warn-weak px-2 py-0.5 text-[12px] font-bold text-warn">
                           🔧 훼손
                         </span>
                       )}
@@ -1059,14 +1059,14 @@ export default function LibraryPanel({
 function BookStatus({ b, today }: { b: Book; today: string }) {
   if (b.lost)
     return (
-      <span className="rounded-full bg-ink-800 px-2 py-0.5 text-[11px] font-bold text-white">
+      <span className="rounded-full bg-ink-800 px-2 py-0.5 text-[12px] font-bold text-white">
         분실
       </span>
     );
   if (b.on)
     return (
       <span
-        className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+        className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${
           b.on.due < today
             ? "bg-danger-weak text-danger"
             : "bg-warn-weak text-warn"
@@ -1076,7 +1076,7 @@ function BookStatus({ b, today }: { b: Book; today: string }) {
       </span>
     );
   return (
-    <span className="rounded-full bg-success-weak px-2 py-0.5 text-[11px] font-bold text-success">
+    <span className="rounded-full bg-success-weak px-2 py-0.5 text-[12px] font-bold text-success">
       대출 가능
     </span>
   );
@@ -1120,9 +1120,9 @@ function BookSuggest({
                   <span className="ml-1 text-xs text-ink-400">{b.a}</span>
                 )}
               </span>
-              <span className="text-[11px] text-ink-400">{b.n}회</span>
+              <span className="text-[12px] text-ink-400">{b.n}회</span>
               <span
-                className={`text-[11px] font-bold ${busy ? "text-warn" : "text-success"}`}
+                className={`text-[12px] font-bold ${busy ? "text-warn" : "text-success"}`}
               >
                 {b.lost
                   ? "분실"
@@ -1314,9 +1314,9 @@ function CatalogCard({
                     <span className="ml-1 text-xs text-ink-400">{b.a}</span>
                   )}
                 </span>
-                <span className="tnum text-[11px] text-ink-400">{b.n}회</span>
+                <span className="tnum text-[12px] text-ink-400">{b.n}회</span>
                 {(queues[b.k]?.length ?? 0) > 0 && (
-                  <span className="rounded-full bg-brand-weak px-2 py-0.5 text-[11px] font-bold text-brand-strong">
+                  <span className="rounded-full bg-brand-weak px-2 py-0.5 text-[12px] font-bold text-brand-strong">
                     🔖 {queues[b.k].length}명 예약
                   </span>
                 )}
@@ -1407,7 +1407,7 @@ function HoldBlock({
             <li key={h.id} className="flex items-center gap-2 text-[13px]">
               <span className="tnum w-5 text-ink-400">{i + 1}.</span>
               <b className="text-ink-800">{nm(h.sid)}</b>
-              <span className="text-[11px] text-ink-400">{md(new Date(h.at + 9 * 3600000).toISOString().slice(0, 10))} 예약</span>
+              <span className="text-[12px] text-ink-400">{md(new Date(h.at + 9 * 3600000).toISOString().slice(0, 10))} 예약</span>
               <button
                 onClick={() => void run(() => onCancelHold(h))}
                 disabled={busy}
@@ -1542,7 +1542,7 @@ function BookDetail({
                         onClick={() => onOpenLoan(l.id)}
                         className="press flex w-full flex-wrap items-center gap-2 rounded-btn bg-ink-50 px-3 py-2 text-left text-[13px] hover:bg-ink-100"
                       >
-                        <span className="tnum text-[11px] text-ink-400">
+                        <span className="tnum text-[12px] text-ink-400">
                           {md(l.out)} →{" "}
                           {l.returned
                             ? md(l.returned)
@@ -1553,18 +1553,18 @@ function BookDetail({
                         <span className="rounded bg-brand-weak px-1.5 py-0.5 text-[12px] font-bold text-brand-strong">
                           {nm(l.sid)}
                         </span>
-                        <span className="min-w-0 flex-1 text-[11px] text-ink-500">
+                        <span className="min-w-0 flex-1 text-[12px] text-ink-500">
                           {condLabel(l.condOut)}
                           {l.condIn && ` → ${condLabel(l.condIn)}`}
                         </span>
                         {fresh.length > 0 && (
-                          <span className="rounded-full bg-warn-weak px-2 py-0.5 text-[11px] font-bold text-warn">
+                          <span className="rounded-full bg-warn-weak px-2 py-0.5 text-[12px] font-bold text-warn">
                             🔧 {fresh.join("·")}
                           </span>
                         )}
                         {lateDays(l, l.returned ?? today, rules.holidays) >
                           0 && (
-                          <span className="rounded-full bg-danger-weak px-2 py-0.5 text-[11px] font-bold text-danger">
+                          <span className="rounded-full bg-danger-weak px-2 py-0.5 text-[12px] font-bold text-danger">
                             연체
                           </span>
                         )}
@@ -1875,7 +1875,7 @@ function LoanDetail({
               </div>
             )}
             {canDesk && !canFix && !isTeacher && !l.returned && (
-              <p className="mt-2 text-[11px] text-ink-400">
+              <p className="mt-2 text-[12px] text-ink-400">
                 기록한 지 {Math.round(FIX_WINDOW_MS / 60000)}분이 지나 사서는
                 고칠 수 없어요 — 잘못됐다면 선생님께 말해 주세요.
               </p>
@@ -2134,11 +2134,11 @@ function LibrarySettings() {
             className={`press flex-1 rounded-btn p-2.5 text-left ring-1 ${mode === k ? "bg-brand-weak ring-brand" : "bg-white ring-ink-200"}`}
           >
             <b className="block text-sm text-ink-900">{label}</b>
-            <span className="text-[11px] text-ink-500">{sub}</span>
+            <span className="text-[12px] text-ink-500">{sub}</span>
           </button>
         ))}
       </div>
-      <p className="mt-2 text-[11px] text-ink-400">
+      <p className="mt-2 text-[12px] text-ink-400">
         감점은 학사일에만, 개인 점수에서만 빠져요(모둠 점수·MVP 판정엔 영향
         없음). 분실로 표시한 책은 감점이 멈춰요. 사서 활동 자체는 점수와
         상관없어요.

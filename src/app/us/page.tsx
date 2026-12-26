@@ -184,7 +184,7 @@ export default function UsPage() {
                   <span className="bg-ink-300" style={{ width: `${(w.cloud / w.total) * 100}%` }} />
                   <span className="bg-sky-400" style={{ width: `${(w.rain / w.total) * 100}%` }} />
                 </div>
-                <p className="mt-1 text-[11px] text-ink-400">☀️ 맑음 · ⛅ 구름 · 🌧️ 비</p>
+                <p className="mt-1 text-[12px] text-ink-400">☀️ 맑음 · ⛅ 구름 · 🌧️ 비</p>
               </div>
             </div>
             <p className="mt-3 text-[13px] text-ink-600">
@@ -197,7 +197,7 @@ export default function UsPage() {
           </>
         )}
         {myId != null && myMoodToday == null && (
-          <Link href="/" className="mt-2 inline-block text-xs font-bold text-brand-strong underline">
+          <Link href="/" className="press mt-3 inline-flex h-10 items-center rounded-btn bg-ink-100 px-3.5 text-[13px] font-bold text-ink-800 hover:bg-ink-200">
             아직 오늘 기분을 안 골랐어요 → 오늘 화면에서 고르기
           </Link>
         )}
@@ -268,7 +268,7 @@ export default function UsPage() {
                       <span className={`h-2.5 w-2.5 rounded-full ${c.dot}`} />
                       <b className={`text-[15px] ${c.text}`}>{c.title}</b>
                     </span>
-                    <span className="mt-0.5 block text-[11px] text-ink-500">{c.hint}</span>
+                    <span className="mt-0.5 block text-[12px] text-ink-500">{c.hint}</span>
                   </button>
                 ))}
               </div>
@@ -302,7 +302,7 @@ export default function UsPage() {
                     placeholder="왜 그런 마음이 들었나요? (선택 · 친구 이름 말고 내 이야기만)"
                     className="mt-3 w-full rounded-btn border border-ink-300 px-3 py-2.5 text-[15px]"
                   />
-                  <p className="mt-1 text-right text-[11px] text-ink-400 tnum">
+                  <p className="mt-1 text-right text-[12px] text-ink-400 tnum">
                     {note.length}/{NOTE_MAX}
                   </p>
 
@@ -355,7 +355,7 @@ export default function UsPage() {
                   취소
                 </button>
               )}
-              <p className="mt-2 text-[11px] text-ink-400">
+              <p className="mt-2 text-[12px] text-ink-400">
                 나누기는 자유예요. 안 나눠도 괜찮고, 점수와도 상관없어요.
               </p>
             </>
@@ -543,11 +543,11 @@ function WallCard({
             <span className="rounded bg-brand-weak px-1.5 py-0.5 text-[12px] font-bold text-brand-strong">
               {nm(card.sid)}
             </span>
-            <span className="text-[11px] text-ink-400">{hhmm(card.at)}</span>
-            {card.hidden && <span className="text-[11px] font-bold text-ink-500">가려짐</span>}
+            <span className="text-[12px] text-ink-400">{hhmm(card.at)}</span>
+            {card.hidden && <span className="text-[12px] font-bold text-ink-500">가려짐</span>}
             {/* 선생님의 공감은 따로 눈에 띄게 — 아이에게 '선생님이 봤다'는 신호 */}
             {teacherReaction && (
-              <span className="ml-auto rounded-full bg-pink-50 px-2 py-0.5 text-[11px] font-bold text-pink-700 ring-1 ring-pink-200">
+              <span className="ml-auto rounded-full bg-pink-50 px-2 py-0.5 text-[12px] font-bold text-pink-700 ring-1 ring-pink-200">
                 선생님 {teacherReaction.emoji}
               </span>
             )}
@@ -595,19 +595,19 @@ function WallCard({
             <div className="mt-2 flex gap-1.5 border-t border-ink-100 pt-2">
               <button
                 onClick={onHide}
-                className="press rounded-btn bg-ink-100 px-2.5 py-1 text-[11px] font-bold text-ink-600"
+                className="press rounded-btn bg-ink-100 px-2.5 py-1 text-[12px] font-bold text-ink-600"
               >
                 {card.hidden ? "다시 보이기" : "가리기"}
               </button>
               <button
                 onClick={onDelete}
-                className="press rounded-btn bg-white px-2.5 py-1 text-[11px] font-bold text-rose-600 ring-1 ring-rose-200"
+                className="press rounded-btn bg-white px-2.5 py-1 text-[12px] font-bold text-rose-600 ring-1 ring-rose-200"
               >
                 지우기
               </button>
               <button
                 onClick={onLetter}
-                className="press ml-auto rounded-btn bg-pink-50 px-2.5 py-1 text-[11px] font-bold text-pink-700 ring-1 ring-pink-200"
+                className="press ml-auto rounded-btn bg-pink-50 px-2.5 py-1 text-[12px] font-bold text-pink-700 ring-1 ring-pink-200"
               >
                 💌 편지 쓰기
               </button>

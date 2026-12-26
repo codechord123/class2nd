@@ -23,7 +23,7 @@ function Badge({ tone, children }: { tone: string; children: React.ReactNode }) 
     praise: "bg-pink-100 text-pink-600",
   };
   return (
-    <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${cls[tone]}`}>{children}</span>
+    <span className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${cls[tone]}`}>{children}</span>
   );
 }
 
@@ -122,7 +122,7 @@ export default function ClassRecap({ myStudentId }: { myStudentId?: number | nul
                     <span className="text-sm font-bold">
                       {g.groupId}모둠{mine && " ★"}
                     </span>
-                    <span className="ml-auto rounded-full bg-pink-100 px-1.5 py-0.5 text-[10px] font-bold text-pink-600">
+                    <span className="ml-auto rounded-full bg-pink-100 px-1.5 py-0.5 text-[11.5px] font-bold text-pink-600">
                       💌 {gComps.length}
                     </span>
                   </div>
@@ -151,7 +151,7 @@ export default function ClassRecap({ myStudentId }: { myStudentId?: number | nul
         <div className="flex items-center gap-2.5 rounded-btn bg-warn-weak px-3 py-2.5">
           <span className="text-xl">👑</span>
           <div>
-            <p className="text-[11px] font-bold text-ink-500">오늘의 모둠</p>
+            <p className="text-[12px] font-bold text-ink-500">오늘의 모둠</p>
             <p className="text-sm font-extrabold text-warn">
               {bestGroups.length ? bestGroups.map((g) => `${g}모둠`).join(", ") : "—"}
             </p>
@@ -160,7 +160,7 @@ export default function ClassRecap({ myStudentId }: { myStudentId?: number | nul
         <div className="flex items-center gap-2.5 rounded-btn bg-brand-weak px-3 py-2.5">
           <span className="text-xl">⭐</span>
           <div>
-            <p className="text-[11px] font-bold text-ink-500">오늘의 MVP</p>
+            <p className="text-[12px] font-bold text-ink-500">오늘의 MVP</p>
             <p className="text-sm font-extrabold text-brand-strong">
               {classTop.length ? classTop.map(nm).join(", ") : "—"}
             </p>
@@ -190,11 +190,11 @@ export default function ClassRecap({ myStudentId }: { myStudentId?: number | nul
                   {g.groupId}모둠{mine && " ★"}
                 </span>
                 {missionSet.has(g.groupId) && (
-                  <span className="rounded-full bg-pink-100 px-1.5 py-0.5 text-[10px] font-bold text-pink-600">
+                  <span className="rounded-full bg-pink-100 px-1.5 py-0.5 text-[11.5px] font-bold text-pink-600">
                     🎯 칭찬 미션
                   </span>
                 )}
-                <span className="ml-auto text-[11px] text-ink-500">
+                <span className="ml-auto text-[12px] text-ink-500">
                   모둠 점수 <b className="text-ink-900">{gScore}</b>점
                 </span>
               </div>
@@ -211,11 +211,11 @@ export default function ClassRecap({ myStudentId }: { myStudentId?: number | nul
                         {bs.length > 0 ? (
                           <span className="ml-auto flex flex-wrap justify-end gap-1">{bs}</span>
                         ) : (
-                          <span className="ml-auto text-[11px] text-ink-300">오늘도 함께했어요</span>
+                          <span className="ml-auto text-[12px] text-ink-300">오늘도 함께했어요</span>
                         )}
                       </div>
                       {(rowOf(id)?.boss ?? 0) > 0 && reason && (
-                        <p className="px-3 pb-1.5 text-[11px] text-ink-500">
+                        <p className="px-3 pb-1.5 text-[12px] text-ink-500">
                           🙌 <b className="text-violet-600">{nm(id)}</b> — “{reason.text}”
                         </p>
                       )}

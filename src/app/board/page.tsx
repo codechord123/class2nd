@@ -67,7 +67,7 @@ const STATUS_STYLE: Record<AgendaStatus, string> = {
 function StatusBadge({ sug }: { sug: Suggestion }) {
   const st = sug.status ?? "논의중";
   return (
-    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${STATUS_STYLE[st]}`}>
+    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-bold ${STATUS_STYLE[st]}`}>
       {st}
     </span>
   );
@@ -187,7 +187,7 @@ function PostDetail({ sug, onBack }: { sug: Suggestion; onBack: () => void }) {
         )}
         <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-600">
           <span className="flex items-center gap-1.5">
-            <span className="rounded bg-brand-weak px-1.5 py-0.5 text-[11px] font-bold text-brand-strong">
+            <span className="rounded bg-brand-weak px-1.5 py-0.5 text-[12px] font-bold text-brand-strong">
               {sug.isAnonymous
                 ? role === "teacher"
                   ? `익명(${authorName(sug.studentId)})`
@@ -203,7 +203,7 @@ function PostDetail({ sug, onBack }: { sug: Suggestion; onBack: () => void }) {
             <span>· 💬 {comments.length}</span>
             {sug.editedByTeacher && (
               <span
-                className="rounded bg-ink-100 px-1.5 py-0.5 text-[11px] font-bold text-ink-500"
+                className="rounded bg-ink-100 px-1.5 py-0.5 text-[12px] font-bold text-ink-500"
                 title={
                   sug.editedAt
                     ? new Date(sug.editedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })
@@ -995,18 +995,18 @@ export default function BoardPage({ view = "board" }: { view?: "board" | "laws" 
           <span className="flex items-center gap-1.5">
             {/* 공지 배지 — 빨강은 '오류/위험' 문법과 겹쳐서 브랜드 파랑으로 (디자이너 감사) */}
             {pin && (
-              <span className="shrink-0 rounded bg-brand px-1.5 py-0.5 text-[10px] font-bold text-white">
+              <span className="shrink-0 rounded bg-brand px-1.5 py-0.5 text-[11.5px] font-bold text-white">
                 공지
               </span>
             )}
             {/* 숨은 기여는 안건 상태(논의중 등) 대신 추천/지급 상태로 표시 */}
             {!pin && p.kind === "hidden" ? (
               p.resolved ? (
-                <span className="shrink-0 rounded-full bg-success-weak px-2 py-0.5 text-[10px] font-bold text-success">
+                <span className="shrink-0 rounded-full bg-success-weak px-2 py-0.5 text-[11.5px] font-bold text-success">
                   ✅ 지급됨
                 </span>
               ) : (
-                <span className="shrink-0 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700">
+                <span className="shrink-0 rounded-full bg-violet-100 px-2 py-0.5 text-[11.5px] font-bold text-violet-700">
                   🕵️ 추천
                 </span>
               )
@@ -1014,17 +1014,17 @@ export default function BoardPage({ view = "board" }: { view?: "board" | "laws" 
               !pin && <StatusBadge sug={p} />
             )}
             {p.teacherOnly && (
-              <span className="shrink-0 rounded bg-ink-700 px-1.5 py-0.5 text-[10px] font-bold text-white">
+              <span className="shrink-0 rounded bg-ink-700 px-1.5 py-0.5 text-[11.5px] font-bold text-white">
                 🔒 선생님만
               </span>
             )}
             {p.kind === "law" && (
-              <span className="shrink-0 rounded bg-violet-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+              <span className="shrink-0 rounded bg-violet-600 px-1.5 py-0.5 text-[11.5px] font-bold text-white">
                 📜 법률
               </span>
             )}
             {p.kind === "law" && p.lawDept && (
-              <span className="shrink-0 rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-bold text-violet-700">
+              <span className="shrink-0 rounded bg-violet-50 px-1.5 py-0.5 text-[11.5px] font-bold text-violet-700">
                 {p.lawDept}
               </span>
             )}
@@ -1033,7 +1033,7 @@ export default function BoardPage({ view = "board" }: { view?: "board" | "laws" 
           </span>
           {/* 2줄: 작성자 칩 · 날짜 · 찬반 */}
           <span className="mt-1 flex items-center gap-1.5 text-xs text-ink-600">
-            <span className="shrink-0 rounded bg-brand-weak px-1.5 py-0.5 text-[11px] font-bold text-brand-strong">
+            <span className="shrink-0 rounded bg-brand-weak px-1.5 py-0.5 text-[12px] font-bold text-brand-strong">
               {author}
             </span>
             <span className="tnum shrink-0">{dateLabel(p.createdAt)}</span>
@@ -1097,7 +1097,7 @@ export default function BoardPage({ view = "board" }: { view?: "board" | "laws" 
                     if (hiddenMode && !writing) setPostKind("hidden");
                     setWriting((v) => !v);
                   }}
-                  className="press rounded-btn bg-brand px-3 py-1.5 text-sm font-bold text-white"
+                  className="press h-10 rounded-btn bg-brand px-4 text-sm font-bold text-white"
                 >
                   {writing
                     ? "닫기"
@@ -1140,7 +1140,7 @@ export default function BoardPage({ view = "board" }: { view?: "board" | "laws" 
               </button>
             ))}
             {lawPosts && (
-              <span className="ml-auto text-[11px] text-ink-500">
+              <span className="ml-auto text-[12px] text-ink-500">
                 ✅ 채택 <b className="tnum">{lawCount("채택")}</b> · 💬 논의중{" "}
                 <b className="tnum">{lawCount("논의중")}</b> · ⏸ 보류{" "}
                 <b className="tnum">{lawCount("보류")}</b>
@@ -1157,7 +1157,7 @@ export default function BoardPage({ view = "board" }: { view?: "board" | "laws" 
               매주 <b>금요일 선생님이 확인해 실버 1개</b>를 지급해요. (자기 자신은 추천 못 해요)
             </p>
             {hiddenNoms && hiddenItems.length > 0 && (
-              <p className="mt-1 text-[11px] text-violet-500">
+              <p className="mt-1 text-[12px] text-violet-500">
                 추천 <b className="tnum">{hiddenItems.length}</b>건 · 지급 대기{" "}
                 <b className="tnum">{hiddenPending}</b>건
               </p>
@@ -1292,7 +1292,7 @@ export default function BoardPage({ view = "board" }: { view?: "board" | "laws" 
                   className="w-full rounded-btn border border-ink-300 px-3 py-2.5 text-[15px] focus:border-brand focus:outline-none"
                 />
                 {hiddenTarget != null && (
-                  <p className={`text-[11px] ${content.trim().length >= 10 ? "text-emerald-600" : "text-ink-400"}`}>
+                  <p className={`text-[12px] ${content.trim().length >= 10 ? "text-emerald-600" : "text-ink-400"}`}>
                     {content.trim().length >= 10
                       ? `✓ 좋아요! (${content.trim().length}글자)`
                       : `10글자 이상 — ${10 - content.trim().length}글자 더 써주세요`}
@@ -1329,7 +1329,7 @@ export default function BoardPage({ view = "board" }: { view?: "board" | "laws" 
                       className="min-w-0 flex-1 rounded-btn border border-ink-300 px-3 py-2 text-sm font-medium focus:border-brand focus:outline-none"
                     />
                   </div>
-                  <p className="mt-1 pl-1 text-[11px] text-ink-400">
+                  <p className="mt-1 pl-1 text-[12px] text-ink-400">
                     조 번호는 채택될 때 자동으로 매겨져요.
                   </p>
                   <div className="mt-2 space-y-1.5">
@@ -1385,7 +1385,7 @@ export default function BoardPage({ view = "board" }: { view?: "board" | "laws" 
                 {/* 들여쓰기는 쓴 그대로 저장된다(자동 들여쓰기 아님 — 했는지 안 했는지가
                     화면으로 확인돼야 수업 피드백이 산다). 다만 한 칸은 4px라 티가 안 나서
                     '두 칸'으로 안내한다. */}
-                <p className="text-[11px] text-ink-400">
+                <p className="text-[12px] text-ink-400">
                   💡 문단을 나눌 땐 <b>줄을 바꾸고 두 칸 띄어쓰기</b>로 시작해요 — 쓴 그대로 보여요.
                 </p>
               </>
@@ -1414,7 +1414,7 @@ export default function BoardPage({ view = "board" }: { view?: "board" | "laws" 
                 ))}
               {/* 자동 저장 표시 — 버튼을 누르라고 하지 않고, 저장되고 있다는 안심만 준다 */}
               {savedAt != null && (
-                <span className="text-[11px] font-bold text-emerald-600">
+                <span className="text-[12px] font-bold text-emerald-600">
                   ✓ {draftTimeLabel(savedAt)} 자동 저장됨
                 </span>
               )}
@@ -1426,7 +1426,7 @@ export default function BoardPage({ view = "board" }: { view?: "board" | "laws" 
                 등록
               </button>
             </div>
-            <p className="mt-1 text-[11px] text-ink-400">
+            <p className="mt-1 text-[12px] text-ink-400">
               ✏️ 쓰는 동안 이 기기에 자동으로 저장돼요 — 실수로 창을 닫아도 다시 열면 이어서 쓸 수
               있어요.
             </p>
@@ -1480,8 +1480,8 @@ export default function BoardPage({ view = "board" }: { view?: "board" | "laws" 
                     setPageSize(n);
                     setPage(1);
                   }}
-                  className={`press rounded-btn px-2.5 py-1 text-xs font-bold ${
-                    pageSize === n ? "bg-ink-700 text-white" : "bg-ink-100 text-ink-500"
+                  className={`press h-9 rounded-btn px-3 text-[13px] font-bold ${
+                    pageSize === n ? "bg-ink-700 text-white" : "bg-ink-100 text-ink-600"
                   }`}
                 >
                   {n}개

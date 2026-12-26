@@ -36,7 +36,7 @@ function TopList({
   return (
     <div className="rounded-btn border border-ink-200 bg-ink-50/60 p-3">
       <p className="text-[13px] font-extrabold text-ink-800">{title}</p>
-      <p className="text-[11px] text-ink-500">{desc}</p>
+      <p className="text-[12px] text-ink-500">{desc}</p>
       {ranked.length === 0 ? (
         <p className="mt-1 text-xs text-ink-400">아직 기록이 없어요</p>
       ) : (

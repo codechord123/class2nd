@@ -26,7 +26,7 @@ export default function CustomLinks() {
             <span className="min-w-0">
               <span className="block truncate text-sm font-bold text-ink-700">
                 {l.title}
-                {l.teacherOnly && <span className="ml-1 text-[10px] text-amber-500">교사</span>}
+                {l.teacherOnly && <span className="ml-1 text-[11.5px] text-amber-500">교사</span>}
               </span>
               {l.desc && <span className="block truncate text-xs text-ink-400">{l.desc}</span>}
             </span>

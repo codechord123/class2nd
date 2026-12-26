@@ -25,7 +25,7 @@ export default function Pager({
         onClick={() => onChange(Math.max(1, start - 1))}
         disabled={!hasPrev}
         aria-label="이전 페이지 그룹"
-        className="press tnum min-w-8 rounded-btn bg-ink-100 px-2 py-1 text-sm font-bold text-ink-600 hover:bg-ink-200 disabled:opacity-30"
+        className="press tnum h-9 min-w-9 rounded-btn bg-ink-100 px-2 text-sm font-bold text-ink-600 hover:bg-ink-200 disabled:opacity-30"
       >
         «
       </button>
@@ -33,7 +33,7 @@ export default function Pager({
         <button
           key={p}
           onClick={() => onChange(p)}
-          className={`press tnum min-w-8 rounded-btn px-2 py-1 text-sm font-bold ${
+          className={`press tnum h-9 min-w-9 rounded-btn px-2 text-sm font-bold ${
             p === page ? "bg-brand text-white" : "bg-ink-100 text-ink-600 hover:bg-ink-200"
           }`}
         >
@@ -44,7 +44,7 @@ export default function Pager({
         onClick={() => onChange(Math.min(totalPages, end + 1))}
         disabled={!hasNext}
         aria-label="다음 페이지 그룹"
-        className="press tnum min-w-8 rounded-btn bg-ink-100 px-2 py-1 text-sm font-bold text-ink-600 hover:bg-ink-200 disabled:opacity-30"
+        className="press tnum h-9 min-w-9 rounded-btn bg-ink-100 px-2 text-sm font-bold text-ink-600 hover:bg-ink-200 disabled:opacity-30"
       >
         »
       </button>

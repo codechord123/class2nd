@@ -215,7 +215,7 @@ export default function TurtleMarathon({ bare = false }: { bare?: boolean }) {
           }}
         >
           <span
-            className={`absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-extrabold text-white shadow ${
+            className={`absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-extrabold text-white shadow ${
               ahead ? "bg-emerald-600" : "bg-amber-500"
             }`}
           >
@@ -250,7 +250,7 @@ export default function TurtleMarathon({ bare = false }: { bare?: boolean }) {
         {hopKey > 0 && (
           <span
             key={`c-${hopKey}`}
-            className="cheer-float pointer-events-none absolute -top-10 z-30 whitespace-nowrap text-[11px] font-extrabold text-emerald-700"
+            className="cheer-float pointer-events-none absolute -top-10 z-30 whitespace-nowrap text-[12px] font-extrabold text-emerald-700"
             style={{ left: `calc(${clampPct(progress)}% + 14px)` }}
           >
             {cheer}
@@ -280,7 +280,7 @@ export default function TurtleMarathon({ bare = false }: { bare?: boolean }) {
           </>
         )}
       </p>
-      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[11px] font-medium text-emerald-700">
+      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[12px] font-medium text-emerald-700">
         {/* 클릭 수는 비공개 (깜짝 이벤트) — 응원 자체가 목적처럼 보이게 */}
         <span>👆 거북이를 눌러 응원해 주세요 — 응원이 많이 모이면 좋은 일이 생길지도…? 🎁</span>
         <span>

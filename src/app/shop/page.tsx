@@ -299,15 +299,15 @@ export default function ShopPage() {
           <JuiceBurst fireKey={buyBurst} emojis={["🛒", "✨", "🧾"]} className="left-1/2 top-2" />
           <div className="grid grid-cols-3 divide-x divide-ink-100 text-center">
             <div className="px-1">
-              <p className="text-[11px] text-ink-400">2학기 실버</p>
+              <p className="text-[12px] text-ink-400">2학기 실버</p>
               <p className="tnum text-xl font-extrabold text-ink-900">{myS2Balance}</p>
             </div>
             <div className="px-1">
-              <p className="text-[11px] text-ink-400">이월 실버</p>
+              <p className="text-[12px] text-ink-400">이월 실버</p>
               <p className="tnum text-xl font-extrabold text-brand-strong">{myS1Remaining}</p>
             </div>
             <div className="px-1">
-              <p className="text-[11px] text-ink-400">골드 · 공용</p>
+              <p className="text-[12px] text-ink-400">골드 · 공용</p>
               <p className="tnum text-xl font-extrabold text-warn">{goldLeft}</p>
             </div>
           </div>
@@ -342,20 +342,20 @@ export default function ShopPage() {
                 <button
                   key={w}
                   onClick={() => setWallet(w)}
-                  className={`press rounded-full px-3 py-1 text-xs font-bold ${
-                    wallet === w ? "bg-brand text-white" : "bg-ink-100 text-ink-500"
+                  className={`press h-9 rounded-full px-3.5 text-[13px] font-bold ${
+                    wallet === w ? "bg-brand text-white" : "bg-ink-100 text-ink-600"
                   }`}
                 >
                   {w === "s2" ? `2학기 (${myS2Balance})` : `이월 (${myS1Remaining})`}
                 </button>
               ))}
               {beta && (
-                <span className="rounded-full bg-brand-weak px-2 py-1 text-[11px] font-bold text-brand-strong">
+                <span className="rounded-full bg-brand-weak px-2 py-1 text-[12px] font-bold text-brand-strong">
                   🐢 개학 전이라 이월 실버만 써요
                 </span>
               )}
               {(s2Hold > 0 || s1Hold > 0) && (
-                <span className="text-[11px] text-ink-400">
+                <span className="text-[12px] text-ink-400">
                   ⏳ 승인 대기로 잡힌 실버{s2Hold > 0 && ` 2학기 ${s2Hold}`}
                   {s1Hold > 0 && ` 이월 ${s1Hold}`} — 쓸 수 있는 만큼만 신청돼요
                 </span>
@@ -419,7 +419,7 @@ export default function ShopPage() {
                     {m.wallet === "gold" ? "골드 (학급 공용)" : "실버"}
                   </span>
                   {m.wallet === "gold" && (
-                    <span className="ml-1 rounded-full bg-amber-200 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                    <span className="ml-1 rounded-full bg-amber-200 px-1.5 py-0.5 text-[11.5px] font-bold text-amber-800">
                       🥇 회장 전용
                     </span>
                   )}
@@ -428,7 +428,7 @@ export default function ShopPage() {
                 <button
                   onClick={() => void requestMenuItem(m)}
                   disabled={busy || !requestOpen}
-                  className={`press shrink-0 rounded-btn px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40 ${
+                  className={`press h-10 shrink-0 rounded-btn px-4 text-sm font-bold text-white disabled:opacity-40 ${
                     m.wallet === "gold" ? "bg-warn" : "bg-brand"
                   }`}
                 >
@@ -446,7 +446,7 @@ export default function ShopPage() {
         <section className="rounded-card border border-ink-200 bg-white p-4 shadow-card">
           <button
             onClick={() => setDirectOpen((v) => !v)}
-            className="flex w-full items-center justify-between text-left"
+            className="press -my-1.5 flex min-h-10 w-full items-center justify-between text-left"
           >
             <span className="text-sm font-bold text-ink-700">💡 이런 메뉴 만들어주세요</span>
             <span className="text-xs text-ink-400">{directOpen ? "접기 ▲" : "펼치기 ▼"}</span>

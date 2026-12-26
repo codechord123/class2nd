@@ -24,7 +24,7 @@ export default function StatCard({
     <div className={`rounded-card border p-3.5 text-center ${t.box}`}>
       <p className={`text-xs font-medium ${t.label}`}>{label}</p>
       <p className={`tnum mt-1 text-2xl font-extrabold ${t.num}`}>{value}</p>
-      {sub && <p className="text-[11px] text-ink-400">{sub}</p>}
+      {sub && <p className="text-[12px] text-ink-400">{sub}</p>}
     </div>
   );
 }

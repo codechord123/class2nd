@@ -52,7 +52,7 @@ export default function MiniCalendar({
           ▶
         </button>
       </div>
-      <div className="mt-1 grid grid-cols-7 text-center text-[11px] font-bold text-ink-400">
+      <div className="mt-1 grid grid-cols-7 text-center text-[12px] font-bold text-ink-400">
         {DOW.map((d, i) => (
           <span key={d} className={i === 0 ? "text-danger/70" : ""}>
             {d}

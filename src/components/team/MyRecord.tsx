@@ -131,7 +131,7 @@ export default function MyRecord({
       ) : (
         <>
           {/* 일간 / 세션 / 누적 보기 토글 (사용자 요청) */}
-          <div className="mt-3 flex gap-1 rounded-btn bg-ink-100 p-0.5 text-xs font-bold">
+          <div className="mt-3 flex gap-1 rounded-btn bg-ink-100 p-0.5 text-[13px] font-bold">
             {([
               { k: "daily", l: "📅 일간" },
               { k: "session", l: "🗓️ 세션" },
@@ -140,8 +140,8 @@ export default function MyRecord({
               <button
                 key={t.k}
                 onClick={() => setView(t.k)}
-                className={`press flex-1 rounded-btn py-1.5 ${
-                  view === t.k ? "bg-white text-ink-900 shadow-sm" : "text-ink-500"
+                className={`press min-h-[38px] flex-1 rounded-btn py-2 ${
+                  view === t.k ? "bg-white text-ink-900 shadow-sm" : "text-ink-600"
                 }`}
               >
                 {t.l}
@@ -154,34 +154,37 @@ export default function MyRecord({
             (myRow && aggDate ? (
               <div className="mt-3 rounded-btn bg-ink-50 p-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-1">
-                  <p className="text-xs font-bold text-ink-700">🔍 내 점수, 어디서 왔을까?</p>
-                  <span className="text-[10px] text-ink-400">최근 집계일 {fmtDay(aggDate)} 기준</span>
+                  <p className="text-[13.5px] font-bold text-ink-800">🔍 내 점수, 어디서 왔을까?</p>
+                  <span className="text-[11.5px] text-ink-400">최근 집계일 {fmtDay(aggDate)} 기준</span>
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
-                  {parts.map((p) => (
+                  {/* 점수를 받은(잃은) 항목을 앞에, 0점 항목은 뒤에 흐리게 — 13개가 섞여 있으면 '어디서 왔는지'가 한눈에 안 들어온다 (2026-12 점검) */}
+                  {[...parts]
+                    .sort((a, b) => Number(b.v !== 0) - Number(a.v !== 0))
+                    .map((p) => (
                     <span
                       key={p.label}
-                      className={`rounded-full px-2 py-1 text-[11px] font-bold ${
+                      className={`rounded-full px-2.5 py-1 font-bold ${
                         p.v > 0
-                          ? "bg-brand-weak text-brand-strong"
+                          ? "bg-brand-weak text-[13px] text-brand-strong"
                           : p.v < 0
-                            ? "bg-danger-weak text-danger"
-                            : "bg-white text-ink-400"
+                            ? "bg-danger-weak text-[13px] text-danger"
+                            : "bg-white text-[12px] font-normal text-ink-500"
                       }`}
                     >
                       {p.icon} {p.label} <b className="tnum">{p.v > 0 ? `+${p.v}` : p.v}</b>
                     </span>
                   ))}
-                  <span className="rounded-full bg-ink-900 px-2 py-1 text-[11px] font-bold text-white">
+                  <span className="rounded-full bg-ink-900 px-2.5 py-1 text-[13px] font-bold text-white">
                     = 그날 합계 <b className="tnum">{myRow.total ?? 0}</b>점
                   </span>
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5 border-t border-ink-200/60 pt-2">
-                  <span className="rounded-full bg-white px-2 py-1 text-[11px] text-ink-600">
+                  <span className="rounded-full bg-white px-2 py-1 text-[12px] text-ink-600">
                     🔥 모둠 미션 연속 <b className="tnum text-rose-500">{missionStreak}</b>일
                     <span className="text-ink-400"> — 3일 +1 · 6일 +2 · 9일 +3 · 10일 +4 (팀)</span>
                   </span>
-                  <span className="rounded-full bg-white px-2 py-1 text-[11px] text-ink-600">
+                  <span className="rounded-full bg-white px-2 py-1 text-[12px] text-ink-600">
                     📚 독서 목표 연속 <b className="tnum text-emerald-600">{readStreak}</b>주
                     <span className="text-ink-400">
                       {vacation ? " — 개학 후 시작해요" : " — 정산 때 주당 최대 +3점"}
@@ -206,18 +209,18 @@ export default function MyRecord({
               ) : (
                 <>
                   <div className="mt-2 rounded-card bg-white p-3 text-center">
-                    <p className="text-[11px] text-ink-500">이번 세션 점수</p>
+                    <p className="text-[12px] text-ink-500">이번 세션 점수</p>
                     <p className="tnum mt-0.5 text-3xl font-extrabold text-brand-strong">{sessionTotal}</p>
-                    <p className="text-[10px] text-ink-400">집계된 날 {sessionReport.days}일</p>
+                    <p className="text-[11.5px] text-ink-400">집계된 날 {sessionReport.days}일</p>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    <span className="rounded-full bg-pink-100 px-2 py-1 text-[11px] font-bold text-pink-600">
+                    <span className="rounded-full bg-pink-100 px-2 py-1 text-[12px] font-bold text-pink-600">
                       💌 칭찬 보냄 {sessionReport.givenCount?.[sid] ?? 0}
                     </span>
-                    <span className="rounded-full bg-pink-100 px-2 py-1 text-[11px] font-bold text-pink-600">
+                    <span className="rounded-full bg-pink-100 px-2 py-1 text-[12px] font-bold text-pink-600">
                       💝 칭찬 받음 {sessionReport.receivedCount?.[sid] ?? 0}
                     </span>
-                    <span className="rounded-full bg-warn-weak px-2 py-1 text-[11px] font-bold text-warn">
+                    <span className="rounded-full bg-warn-weak px-2 py-1 text-[12px] font-bold text-warn">
                       ⭐ MVP {sessionReport.mvpCount?.[sid] ?? 0}회
                     </span>
                   </div>
@@ -232,7 +235,7 @@ export default function MyRecord({
               <div className="mt-3 grid grid-cols-4 gap-1.5">
                 {tiles.map((t) => (
                   <div key={t.label} className={`rounded-btn px-1.5 py-2.5 text-center ${t.cls}`}>
-                    <p className="text-[10px] leading-tight text-ink-600">{t.label}</p>
+                    <p className="text-[11.5px] leading-tight text-ink-600">{t.label}</p>
                     <p className="tnum mt-0.5 text-xl font-extrabold leading-tight">{t.value}</p>
                   </div>
                 ))}
@@ -261,7 +264,7 @@ export default function MyRecord({
                         return (
                           <span
                             key={c.key}
-                            className={`rounded-full px-2 py-1 text-[11px] font-bold ${
+                            className={`rounded-full px-2 py-1 text-[12px] font-bold ${
                               v > 0 ? "bg-brand-weak text-brand-strong" : "bg-danger-weak text-danger"
                             }`}
                           >
@@ -269,12 +272,12 @@ export default function MyRecord({
                           </span>
                         );
                       })}
-                      <span className="rounded-full bg-ink-900 px-2 py-1 text-[11px] font-bold text-white">
+                      <span className="rounded-full bg-ink-900 px-2.5 py-1 text-[13px] font-bold text-white">
                         = 집계일 합계 <b className="tnum">{cumReport.totals?.[sid] ?? 0}</b>점
                       </span>
                     </div>
                   )}
-                  <p className="mt-2 text-[10px] text-ink-400">
+                  <p className="mt-2 text-[11.5px] text-ink-400">
                     ※ 정산 보너스(세션 보상·연속 등)는 누적 점수에만 포함돼 위 합계와 다를 수 있어요.
                   </p>
                 </div>
@@ -284,7 +287,7 @@ export default function MyRecord({
               <div className="mt-1.5 flex items-end gap-1 overflow-x-auto pb-1">
                 {weeks.map((w, i) => (
                   <div key={w} className="flex w-7 shrink-0 flex-col items-center gap-0.5">
-                    <span className="tnum text-[10px] leading-none text-ink-500">
+                    <span className="tnum text-[11.5px] leading-none text-ink-500">
                       {perWeek[i] > 0 ? perWeek[i] : ""}
                     </span>
                     <div

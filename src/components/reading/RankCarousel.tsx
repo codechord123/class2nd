@@ -69,7 +69,7 @@ export default function RankCarousel({ stats }: { stats: ReadingStats | undefine
           {set(true)}
         </div>
       </button>
-      <p className="mt-1 text-[11px] text-ink-500">
+      <p className="mt-1 text-[12px] text-ink-500">
         1·2학기 합산 TOP 10 · 괄호는 2학기에 읽은 권수 ·{" "}
         {paused ? "▶️ 눌러서 다시 흘려요" : "한 번 누르면 멈춰요"}
       </p>

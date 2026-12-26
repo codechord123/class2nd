@@ -9,7 +9,7 @@ const CIRCLED = /[①-⑳]/;
 function withAmend(s: string, keyBase: string): ReactNode[] {
   return s.split(/(<[^>]*>)/).map((part, i) =>
     part.startsWith("<") ? (
-      <span key={`${keyBase}-${i}`} className="text-[11px] text-ink-400">
+      <span key={`${keyBase}-${i}`} className="text-[12px] text-ink-400">
         {part}
       </span>
     ) : (
@@ -45,7 +45,7 @@ export default function LawClause({ text }: { text: string }) {
         <p className="mt-1 text-sm text-ink-700">{withAmend(main.slice(title.length).trim(), "b")}</p>
       )}
       {meta.map((mLine, i) => (
-        <p key={`m-${i}`} className="mt-1 text-[11px] text-ink-400">
+        <p key={`m-${i}`} className="mt-1 text-[12px] text-ink-400">
           {mLine}
         </p>
       ))}
