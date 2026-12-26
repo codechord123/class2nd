@@ -423,7 +423,7 @@ export default function ShopPage() {
                       🥇 회장 전용
                     </span>
                   )}
-                  {m.note && <p className="text-xs text-ink-400">{m.note}</p>}
+                  {m.note && <p className="text-xs text-ink-500">{m.note}</p>}
                 </div>
                 <button
                   onClick={() => void requestMenuItem(m)}

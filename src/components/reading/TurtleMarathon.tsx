@@ -144,10 +144,10 @@ export default function TurtleMarathon({ bare = false }: { bare?: boolean }) {
           <b className="tnum text-xl font-extrabold text-emerald-700">
             {total.toLocaleString()}
           </b>
-          <span className="text-sm font-bold text-emerald-600">/ {goal.toLocaleString()}권</span>
+          <span className="text-sm font-bold text-emerald-700">/ {goal.toLocaleString()}권</span>
           <span
             key={`b-${hopKey}`}
-            className={`tnum rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-extrabold text-white ${
+            className={`tnum rounded-full bg-emerald-700 px-2 py-0.5 text-xs font-extrabold text-white ${
               hopKey > 0 ? "badge-pop" : ""
             }`}
           >
@@ -216,13 +216,13 @@ export default function TurtleMarathon({ bare = false }: { bare?: boolean }) {
         >
           <span
             className={`absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-extrabold text-white shadow ${
-              ahead ? "bg-emerald-600" : "bg-amber-500"
+              ahead ? "bg-emerald-700" : "bg-amber-700"
             }`}
           >
             {total.toLocaleString()}권
             <span
               className={`absolute left-1/2 top-full -translate-x-1/2 border-4 border-transparent ${
-                ahead ? "border-t-emerald-600" : "border-t-amber-500"
+                ahead ? "border-t-emerald-700" : "border-t-amber-700"
               }`}
             />
           </span>

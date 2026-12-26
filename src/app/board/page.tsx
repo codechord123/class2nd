@@ -1067,7 +1067,7 @@ export default function BoardPage({ view = "board" }: { view?: "board" | "laws" 
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="검색"
-              className="w-32 rounded-btn border border-ink-300 px-3 py-1.5 text-sm focus:border-brand focus:outline-none"
+              className="h-10 w-36 rounded-btn border border-ink-300 px-3 text-sm focus:border-brand focus:outline-none"
             />
             {role === "teacher" &&
               (manage ? (

@@ -155,7 +155,7 @@ export default function MyRecord({
               <div className="mt-3 rounded-btn bg-ink-50 p-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-1">
                   <p className="text-[13.5px] font-bold text-ink-800">🔍 내 점수, 어디서 왔을까?</p>
-                  <span className="text-[11.5px] text-ink-400">최근 집계일 {fmtDay(aggDate)} 기준</span>
+                  <span className="text-[12px] text-ink-500">최근 집계일 {fmtDay(aggDate)} 기준</span>
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {/* 점수를 받은(잃은) 항목을 앞에, 0점 항목은 뒤에 흐리게 — 13개가 섞여 있으면 '어디서 왔는지'가 한눈에 안 들어온다 (2026-12 점검) */}

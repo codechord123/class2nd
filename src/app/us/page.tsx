@@ -268,7 +268,7 @@ export default function UsPage() {
                       <span className={`h-2.5 w-2.5 rounded-full ${c.dot}`} />
                       <b className={`text-[15px] ${c.text}`}>{c.title}</b>
                     </span>
-                    <span className="mt-0.5 block text-[12px] text-ink-500">{c.hint}</span>
+                    <span className="mt-0.5 block text-[12.5px] text-ink-600">{c.hint}</span>
                   </button>
                 ))}
               </div>

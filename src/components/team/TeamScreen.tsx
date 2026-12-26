@@ -1173,7 +1173,7 @@ export function TeamScreen({ mode = "team", aside }: { mode?: "team" | "today"; 
                         >
                           {x.done ? "✓" : ""}
                         </span>
-                        <span className={`flex-1 ${x.done ? "text-ink-400" : ""}`}>{x.label}</span>
+                        <span className={`flex-1 ${x.done ? "text-ink-500" : ""}`}>{x.label}</span>
                         {x.done === undefined && <span className="text-[12px] font-bold text-ink-400">선택</span>}
                       </button>
                     </li>
@@ -1396,7 +1396,7 @@ export function TeamScreen({ mode = "team", aside }: { mode?: "team" | "today"; 
         </div>
       )}
 
-      <p className="text-xs text-ink-400">
+      <p className="text-xs text-ink-500">
         ※ 점수는 매일 선생님 집계 후 반영돼요. 모둠이 바뀌어도 내 점수는 계속 쌓여요.
       </p>
     </div>

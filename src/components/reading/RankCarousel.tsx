@@ -38,7 +38,7 @@ export default function RankCarousel({ stats }: { stats: ReadingStats | undefine
       <span>{medal(i)}</span>
       <span>{s.name}</span>
       <span className="tnum text-xs text-ink-600">
-        {s.count}권{s.s2 > 0 && <span className="text-emerald-600"> (2학기 {s.s2}권)</span>}
+        {s.count}권{s.s2 > 0 && <span className="text-emerald-700"> (2학기 {s.s2}권)</span>}
       </span>
     </div>
   );

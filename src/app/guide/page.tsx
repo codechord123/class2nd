@@ -347,7 +347,7 @@ export default function GuidePage() {
         </div>
       </Section>
 
-      <p className="pb-2 text-center text-[12px] text-ink-400">
+      <p className="pb-2 text-center text-[12.5px] text-ink-500">
         이 설명서는 우리 반 설정이 바뀌면 숫자도 함께 바뀌어요 (자리 비용·독서 목표 등)
       </p>
     </div>
