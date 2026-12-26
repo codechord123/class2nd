@@ -60,6 +60,11 @@ const P: Record<string, React.ReactNode> = {
       <path d="m11 11 8-8M16 6l2 2" />
     </>
   ),
+  score: (
+    <>
+      <path d="M5 20V11M12 20V5M19 20v-6" />
+    </>
+  ),
   search: (
     <>
       <circle cx="11" cy="11" r="6.5" />

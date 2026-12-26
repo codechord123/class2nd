@@ -1116,9 +1116,11 @@ export function TeamScreen({ mode = "team", aside }: { mode?: "team" | "today"; 
     return (
       <div className="space-y-4">
         <EventBanner />
-        <div className="grid items-start gap-5 md:grid-cols-[264px_minmax(0,1fr)]">
-          {/* 휴대폰: 할 일은 가로 칩 한 줄 → 고른 할 일이 바로 보이게 */}
-          <div className="-mx-4 overflow-x-auto px-4 md:hidden">
+        {/* 두 칸(목록 | 고른 할 일)은 1024px부터 — 세로로 든 태블릿(800px)에선 메뉴 240 + 목록 264를 빼면 오른쪽이 210px뿐이라
+            기분 얼굴 칸이 겹쳤다 (2026-12 점검). 그 아래 폭은 휴대폰처럼 칩 한 줄 + 넓은 한 칸. */}
+        <div className="grid items-start gap-5 lg:grid-cols-[264px_minmax(0,1fr)]">
+          {/* 좁은 화면: 할 일은 가로 칩 한 줄 → 고른 할 일이 바로 보이게 */}
+          <div className="-mx-4 overflow-x-auto px-4 lg:hidden">
             <ul className="flex gap-1.5 whitespace-nowrap">
               {steps.map((x) => (
                 <li key={x.key}>
@@ -1135,7 +1137,7 @@ export function TeamScreen({ mode = "team", aside }: { mode?: "team" | "today"; 
               ))}
             </ul>
           </div>
-          <aside className="hidden space-y-4 md:sticky md:top-6 md:block">
+          <aside className="hidden space-y-4 lg:sticky lg:top-6 lg:block">
             <div className="overflow-hidden rounded-card border border-ink-200 bg-white">
               <div className="flex items-center justify-between px-4 pb-2 pt-3.5">
                 <span className="text-[13px] font-bold text-ink-500">{evalOpen ? "오늘 할 일" : "쉬는 날"}</span>
@@ -1196,7 +1198,7 @@ export function TeamScreen({ mode = "team", aside }: { mode?: "team" | "today"; 
               </div>
             )}
           </div>
-          <div className="space-y-4 md:hidden">{aside}</div>
+          <div className="space-y-4 lg:hidden">{aside}</div>
         </div>
       </div>
     );

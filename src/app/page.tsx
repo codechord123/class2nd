@@ -11,6 +11,7 @@ import MyStatus from "@/components/home/MyStatus";
 import CustomLinks from "@/components/CustomLinks";
 import LiveQuestionCard from "@/components/menti/LiveQuestionCard";
 import ArchiveHome from "@/components/ArchiveHome";
+import TodaySummary from "@/components/home/TodaySummary";
 import { useArchived } from "@/lib/archive";
 
 export default function TodayPage() {
@@ -26,6 +27,8 @@ export default function TodayPage() {
   return (
     <div className="space-y-6">
       <LiveQuestionCard />
+      {/* 🪟 한눈에 보기 — 내 점수·우리 모둠·독서·실버·마음 (그 아래에서 할 일을 지금처럼 그 자리에서) */}
+      <TodaySummary />
       <TeamScreen mode="today" aside={<MyStatus variant="aside" />} />
       <CustomLinks />
     </div>
