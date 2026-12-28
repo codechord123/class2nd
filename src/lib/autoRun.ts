@@ -66,6 +66,10 @@ export interface AutoRunResult {
   healedDates?: string[];
   /** ⚖️ 주간 누적 정합 점검이 찾은 표류 학생 (이름 · 차이) — 자동 보정 없이 경고만 */
   cumDrift?: { name: string; diff: number }[];
+  /** 🩹 밀린 집계·정산이 끝까지 못 갔다(다른 집계와 겹침·네트워크·한도). 끝난 날까지는 저장됐고 다음 실행이 이어받는다 */
+  incomplete?: { from?: string; settle?: number; reason: string };
+  /** 🩹 오늘 먼저 시작했다 끊긴 실행을 이어받아 돌았다 */
+  resumed?: boolean;
 }
 
 /**
@@ -177,6 +181,25 @@ export function runAutoTasks(settings: ClassSettings): Promise<AutoRunResult | n
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+// 🩹 끊긴 실행 이어받기 (2026-12 "댓글 점수가 안 올라가요" 조사에서 발견):
+//   예전엔 '오늘 몫 선점'(lastRunDay)만 남기고 밀린 집계 도중 끊기면(탭 닫힘·새로고침·네트워크·읽기 한도,
+//   또는 수동 집계·보너스가 집계 자리를 쥔 순간과 겹침) 그날은 다시 돌지 않아 전날 점수가 내일까지 밀렸다.
+//   저녁·주말에 단 댓글·감상문 점수는 선생님의 수동 집계가 아니라 '다음 날 이 자동 집계'로만 들어가므로 그대로 빠져 보였다.
+//   이제 실행 중 표시(unfinished)와 시작 시각(runStartedAt)을 남겨, 끝을 못 본 실행은 3분 뒤부터(실패로 끝났으면 바로) 다음 접속이 이어받는다.
+const RESUME_AFTER_MS = 3 * 60 * 1000;
+// 다른 집계가 자리를 쥐고 있으면("다른 집계가 진행 중") 잠깐 기다렸다 다시 — 수동 집계·보너스는 1~3초면 끝난다
+const RETRY_WAITS_MS = [2500, 6000];
+async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (i >= RETRY_WAITS_MS.length) throw e;
+      await new Promise((r) => setTimeout(r, RETRY_WAITS_MS[i]));
+    }
+  }
+}
+
 async function doRun(settings: ClassSettings): Promise<AutoRunResult | null> {
   const d = db();
   const today = todayKST();
@@ -233,13 +256,26 @@ async function doRun(settings: ClassSettings): Promise<AutoRunResult | null> {
     const redoDates = [...new Set(redoRaw.filter((x): x is string => typeof x === "string" && DATE_RE.test(x)))]
       .filter((date) => date <= today)
       .sort();
-    const freshRun = m.lastRunDay !== today;
-    if (!freshRun && redoDates.length === 0) return null; // 오늘 이미 실행 + 재집계 요청 없음
-    tx.set(markerRef, { lastRunDay: today, redoDates: [] }, { merge: true });
+    const freshDay = m.lastRunDay !== today;
+    const covered = (m.coveredUntil as string | undefined) ?? shiftDate(today, -2);
+    // 🩹 오늘 이미 누가 맡았는데 끝을 못 봤으면(실행 중 표시가 남았거나, 옛 표지라 표시는 없어도 어제까지 못 감) 이어받는다.
+    //    방금 시작한 실행과 겹치지 않게 시작 후 3분은 기다린다 (실패로 끝난 실행은 시작 시각을 0으로 비워 바로 이어받게 한다).
+    const startedAt = typeof m.runStartedAt === "number" ? m.runStartedAt : 0;
+    const resume =
+      !freshDay && (m.unfinished === true || covered < yesterday) && Date.now() - startedAt > RESUME_AFTER_MS;
+    const freshRun = freshDay || resume;
+    if (!freshRun && redoDates.length === 0) return null; // 오늘 이미 실행(또는 실행 중) + 재집계 요청 없음
+    tx.set(
+      markerRef,
+      { lastRunDay: today, redoDates: [], ...(freshRun ? { runStartedAt: Date.now(), unfinished: true } : {}) },
+      { merge: true }
+    );
     return {
-      freshRun,
+      freshRun, // 밀린 집계·정산을 돌릴 차례 (오늘 첫 실행 또는 이어받기)
+      freshDay, // 오늘 첫 실행 — 하루 1회 점검(독서 자가 점검·주간 정합)은 이어받기 때 다시 하지 않는다
+      resumed: resume,
       redoDates,
-      coveredUntil: (m.coveredUntil as string | undefined) ?? shiftDate(today, -2),
+      coveredUntil: covered,
       settledThrough: (m.settledThrough as number | undefined) ?? 0,
       cumCheckedOn: (m.cumCheckedOn as string | undefined) ?? "",
     };
@@ -275,7 +311,7 @@ async function doRun(settings: ClassSettings): Promise<AutoRunResult | null> {
   // 1.5) 🩺 독서 점수 자가 점검 (하루 1회) — 최근 3일 + 오늘의 read 점수를 실제 감상문 수와
   //      대조해 불일치 날짜를 재집계 큐에 합류시킨다. 삭제·수정 반영이 어떤 이유로든 누락돼도
   //      다음 교사 접속에서 스스로 복구된다 (실사례: 삭제된 중복 감상문의 +4 잔존).
-  if (claimed.freshRun) {
+  if (claimed.freshDay) {
     try {
       const checkDays = [shiftDate(today, -3), shiftDate(today, -2), yesterday, today];
       const stale = await findStaleReadDates(d, checkDays);
@@ -296,7 +332,7 @@ async function doRun(settings: ClassSettings): Promise<AutoRunResult | null> {
   const failedRedos: string[] = [];
   for (const date of claimed.redoDates) {
     try {
-      const r = await aggregateDate(date, settings, { skipIfEmpty: true });
+      const r = await withRetry(() => aggregateDate(date, settings, { skipIfEmpty: true }));
       if (r) {
         result.redoneDates.push(date);
         noteMissedRank(date, r);
@@ -312,7 +348,7 @@ async function doRun(settings: ClassSettings): Promise<AutoRunResult | null> {
   }
   const redone = new Set(result.redoneDates);
 
-  if (claimed.freshRun) {
+  backlog: if (claimed.freshRun) {
     // 3) 밀린 일일 집계 — coveredUntil 다음 날부터 어제까지 (기록 없는 날은 건너뜀)
     let from = shiftDate(claimed.coveredUntil, 1);
     const floor = shiftDate(today, -MAX_BACKFILL_DAYS);
@@ -326,19 +362,56 @@ async function doRun(settings: ClassSettings): Promise<AutoRunResult | null> {
       }
       from = floor;
     }
+    if (claimed.resumed) result.resumed = true;
+    // 🩹 예전엔 여기서 한 날짜가 던지면(다른 집계와 겹침 등) 전체가 멈추고 내일까지 다시 돌지 않았다.
+    //    이제 날짜마다 잠깐 기다렸다 다시 해 보고, 그래도 안 되면 끝난 날까지만 저장하고 멈춘다 —
+    //    정산은 그 기간의 모든 날이 집계된 뒤에만 돌아야 하므로 건너뛴다(빠진 날을 두고 정산하면 보상이 틀린다).
+    let doneUntil = shiftDate(from, -1);
+    let stopped: unknown = null;
     for (let date = from; date <= yesterday; date = shiftDate(date, 1)) {
-      if (redone.has(date)) continue; // 위 재집계에서 방금 처리 — 같은 날 두 번 집계 불필요
-      const r = await aggregateDate(date, settings, { skipIfEmpty: true });
-      if (r) {
-        result.aggregatedDates.push(date);
-        noteMissedRank(date, r);
+      if (redone.has(date)) {
+        doneUntil = date; // 위 재집계에서 방금 처리 — 같은 날 두 번 집계 불필요
+        continue;
       }
+      try {
+        const r = await withRetry(() => aggregateDate(date, settings, { skipIfEmpty: true }));
+        if (r) {
+          result.aggregatedDates.push(date);
+          noteMissedRank(date, r);
+        }
+        doneUntil = date;
+      } catch (e) {
+        stopped = e;
+        break;
+      }
+    }
+    if (stopped) {
+      // 끝난 날까지만 진행 저장 + 자리 비움(runStartedAt 0) → 다음 접속·잠시 뒤 재시도가 바로 이어받는다
+      await setDoc(markerRef, { coveredUntil: doneUntil, runStartedAt: 0 }, { merge: true }).catch(() => {});
+      result.incomplete = {
+        from: shiftDate(doneUntil, 1),
+        reason: stopped instanceof Error ? stopped.message : String(stopped),
+      };
+      break backlog; // 정산·진행 저장은 건너뛰고 아래 단계(이벤트·점검)는 그대로
     }
 
     // 4) 끝난 세션 정산 — 종료일(일요일)이 지난 기를 순서대로 (이미 정산된 기는 멱등 통과)
     let p = claimed.settledThrough + 1;
     while (p <= TOTAL_PERIODS && dateRangeOfPeriod(p)[1] < today) {
-      const r = await settleSession(p);
+      let r: SessionSettleResult;
+      try {
+        const period = p;
+        r = await withRetry(() => settleSession(period));
+      } catch (e) {
+        // 집계는 어제까지 끝났으니 거기까지 저장하고, 정산만 다음 실행이 이어받는다 (unfinished는 그대로 켜 둠)
+        await setDoc(
+          markerRef,
+          { coveredUntil: yesterday, settledThrough: p - 1, runStartedAt: 0 },
+          { merge: true }
+        ).catch(() => {});
+        result.incomplete = { settle: p, reason: e instanceof Error ? e.message : String(e) };
+        break backlog;
+      }
       const granted =
         r.mvps.length > 0 ||
         r.bestGroupMembers.length > 0 ||
@@ -354,8 +427,12 @@ async function doRun(settings: ClassSettings): Promise<AutoRunResult | null> {
       p++;
     }
 
-    // 5) 진행 상황 저장 (다음 실행은 여기서 이어감)
-    await setDoc(markerRef, { coveredUntil: yesterday, settledThrough: p - 1 }, { merge: true });
+    // 5) 진행 상황 저장 (다음 실행은 여기서 이어감) — 끝을 봤으니 실행 중 표시를 끈다
+    await setDoc(
+      markerRef,
+      { coveredUntil: yesterday, settledThrough: p - 1, unfinished: false },
+      { merge: true }
+    );
   }
 
   // 6) 거북이 응원 이벤트 — 목표 클릭 달성 시 학급 골드 +5, 1회성 깜짝 이벤트
@@ -388,7 +465,7 @@ async function doRun(settings: ClassSettings): Promise<AutoRunResult | null> {
   if (readMigratedDates.length) result.readMigratedDates = readMigratedDates;
 
   // 7) ⚖️ 누적 정합 점검 — 주 1회 (마지막 점검 후 7일 경과 시). 표류는 경고만, 보정은 교사가.
-  if (claimed.freshRun && (!claimed.cumCheckedOn || shiftDate(claimed.cumCheckedOn, 7) <= today)) {
+  if (claimed.freshDay && (!claimed.cumCheckedOn || shiftDate(claimed.cumCheckedOn, 7) <= today)) {
     try {
       const drift = await findCumDrift(d);
       if (drift.length) result.cumDrift = drift;

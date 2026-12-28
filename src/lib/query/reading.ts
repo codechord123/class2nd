@@ -3,6 +3,7 @@
 //   권수/랭킹은 readingStats/main 문서 하나(전원 통계)만 읽는다.
 //   감상문 목록은 최근 N개 limit 쿼리 + 더보기(페이지네이션).
 //   정식 등록 시에만 통계 increment — 임시저장(draft)은 권수에 미포함.
+import { useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addDoc,
@@ -281,6 +282,44 @@ export async function recordCommentPoint(author: number, reportId: string) {
     const done = JSON.parse(localStorage.getItem(key) ?? "[]") as string[];
     localStorage.setItem(key, JSON.stringify([...new Set([...done, reportId])]));
   } catch {}
+  notifyCommentPoints();
+}
+
+// 댓글 점수 기록이 바뀌면 그 숫자를 보여 주는 화면(감상문 목록 위 한 줄 등)이 바로 다시 그려지게
+const CMT_EVENT = "class2nd-cmt-change";
+function notifyCommentPoints() {
+  try {
+    window.dispatchEvent(new Event(CMT_EVENT));
+  } catch {}
+}
+function subscribeCommentPoints(cb: () => void) {
+  window.addEventListener(CMT_EVENT, cb);
+  window.addEventListener("storage", cb); // 다른 탭에서 단 댓글
+  return () => {
+    window.removeEventListener(CMT_EVENT, cb);
+    window.removeEventListener("storage", cb);
+  };
+}
+/** 오늘 이 기기에서 점수가 된 댓글 수 — 바뀌면 화면이 따라온다 (DB 읽기 없음) */
+export function useTodayCommentPoints(): number {
+  return useSyncExternalStore(subscribeCommentPoints, todayCommentPoints, () => 0);
+}
+function todayCommentRaw(): string {
+  try {
+    return localStorage.getItem(`class2nd-cmt-${todayKST()}`) ?? "[]";
+  } catch {
+    return "[]";
+  }
+}
+/** 이 감상문의 오늘 댓글 점수를 이미 받았는지 (이 기기 기록 — DB 읽기 없음) */
+export function useCommentScoredToday(reportId: string): boolean {
+  const raw = useSyncExternalStore(subscribeCommentPoints, todayCommentRaw, () => "[]");
+  try {
+    const v = JSON.parse(raw);
+    return Array.isArray(v) && v.includes(reportId);
+  } catch {
+    return false;
+  }
 }
 
 /** 오늘 이 기기에서 점수가 된 댓글 수 (집계 전 '대기 중' 표시용 — DB 읽기 없음) */
@@ -291,6 +330,21 @@ export function todayCommentPoints(): number {
   } catch {
     return 0;
   }
+}
+
+/**
+ * 💬 오늘 댓글 점수 중 아직 내 점수에 안 들어간 몫 — 집계 전이라 누적에 없는 점수 (DB 읽기 추가 없음).
+ *   재료: 이 기기 기록(deviceCount = useTodayCommentPoints) + 화면이 이미 읽은 내 평가 문서(_cmt) 중 큰 값
+ *         − 오늘 집계에 이미 들어간 몫(row.cmt)
+ */
+export function commentPending(
+  deviceCount: number,
+  myEval: unknown,
+  todayRow: { cmt?: number } | null | undefined
+): number {
+  const list = (myEval as { _cmt?: unknown } | null | undefined)?._cmt;
+  const saved = Array.isArray(list) ? new Set(list as string[]).size : 0;
+  return Math.max(0, Math.max(deviceCount, saved) - (todayRow?.cmt ?? 0));
 }
 
 /** 댓글은 이미 등록됐고 점수 기록만 실패했을 때 */
@@ -337,6 +391,7 @@ export function useDeleteReportComment() {
         const done = JSON.parse(localStorage.getItem(key) ?? "[]") as string[];
         localStorage.setItem(key, JSON.stringify(done.filter((x) => x !== report.id)));
       } catch {}
+      notifyCommentPoints();
     } catch {
       // 점수 회수 실패는 조용히 — 선생님이 다시 지우면 다시 시도된다
     }

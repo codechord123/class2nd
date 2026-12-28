@@ -9,7 +9,7 @@
 import Link from "next/link";
 import { useSession } from "@/stores/session";
 import { useSettings } from "@/lib/query/settings";
-import { useReadingStats, todayCommentPoints } from "@/lib/query/reading";
+import { useReadingStats, commentPending, useTodayCommentPoints } from "@/lib/query/reading";
 import { useBalances, useMyRequests } from "@/lib/query/wallet";
 import { useCumulativeScores, useDailyScores, useMyEvaluation } from "@/lib/query/evaluation";
 import { useSchedule } from "@/lib/query/seatChange";
@@ -41,6 +41,7 @@ export default function TodaySummary() {
   const { data: myS1Reqs } = useMyRequests("s1", studentId);
   const { data: weather } = useWeather(today, studentId != null);
   const schedule = useSchedule(week, today);
+  const cmtDevice = useTodayCommentPoints();
   if (studentId == null) return null;
 
   // ── 내 점수 ──
@@ -50,8 +51,7 @@ export default function TodaySummary() {
   const prog = Math.max(score, 0) % SILVER_EVERY;
   // 💬 오늘 단 댓글 점수 — 집계 전이라 누적에 아직 없는 몫 (이 기기 기록·내 평가 문서 − 오늘 집계에 들어간 몫)
   const evalRec = (myEval ?? {}) as Record<string, unknown>;
-  const cmtDone = Math.max(todayCommentPoints(), Array.isArray(evalRec._cmt) ? new Set(evalRec._cmt as string[]).size : 0);
-  const cmtPending = Math.max(0, cmtDone - (todayRow?.cmt ?? 0));
+  const cmtPending = commentPending(cmtDevice, evalRec, todayRow);
 
   // ── 우리 모둠 (자리 교환을 반영한 오늘 배치) ──
   const myGroup = schedule.groups.find((g) => g.chair === studentId || g.members.some((m) => m.studentId === studentId));

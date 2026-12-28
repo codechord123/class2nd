@@ -23,6 +23,8 @@ import {
   useAddReportComment,
   recordCommentPoint,
   CommentPointError,
+  useTodayCommentPoints,
+  useCommentScoredToday,
   useDeleteReportComment,
   reportSuspicion,
   BOOK_TAGS,
@@ -72,6 +74,7 @@ function ReportBody({
   const { toast, confirm } = useFeedback();
   const addComment = useAddReportComment(role === "teacher" ? "teacher" : studentId);
   const archived = useArchived(); // 📦 기록관 — 댓글·수정·삭제 닫음
+  const scoredToday = useCommentScoredToday(r.id); // 💬 오늘 이 글 댓글 점수를 받았는지 (이 기기 기록)
   const deleteComment = useDeleteReportComment();
   const [text, setText] = useState("");
   // 댓글 칸은 쓰는 만큼 아래로 늘어난다 (사용자 2026-12) — 한 줄로 시작, 최대 8줄쯤에서 스크롤
@@ -90,7 +93,10 @@ function ReportBody({
       .then(
         (scored) => {
           setText("");
-          if (scored) toast("💬 댓글 고마워요! 감상문 댓글 +1점 (오늘 집계에 들어가요)", "success");
+          // '+1점'만 보고 바로 오르길 기다리다 "점수가 안 올라가요"가 됐다 — 언제 더해지는지를 같이 말한다 (2026-12)
+          if (scored) toast("💬 댓글 +1점! 선생님이 집계할 때 내 점수에 더해져요", "success");
+          else if (role === "student" && r.studentId !== studentId)
+            toast("이 감상문 댓글 점수는 오늘 이미 받았어요 — 감상문 하나에 하루 1점이에요", "warn");
         },
         (err: Error) => {
           if (!(err instanceof CommentPointError) || typeof studentId !== "number") {
@@ -100,7 +106,7 @@ function ReportBody({
           // 댓글은 올라갔고 점수 기록만 막힘 → 비밀번호 한 번 확인 후 다시 (기기 연결이 풀린 경우)
           setText("");
           void withReauth(() => recordCommentPoint(studentId, err.reportId)).then(
-            () => toast("💬 댓글 +1점 기록 완료 (오늘 집계에 들어가요)", "success"),
+            () => toast("💬 댓글 +1점! 선생님이 집계할 때 내 점수에 더해져요", "success"),
             () => toast("댓글은 올라갔지만 점수 기록에 실패했어요. 선생님께 알려 주세요.", "error")
           );
         }
@@ -294,6 +300,12 @@ function ReportBody({
           </button>
         </div>
         )}
+        {/* 💬 이 글 댓글 점수를 받았는지 — 토스트는 금방 사라져 "점수가 안 올라가요"가 됐다. 댓글 칸 아래에 남겨 둔다 */}
+        {!archived && role === "student" && r.studentId !== studentId && scoredToday && (
+          <p className="mt-1.5 text-[12.5px] font-medium text-sky-700">
+            💬 이 감상문 댓글 점수(+1)는 오늘 받았어요 · 선생님이 집계할 때 내 점수에 더해져요
+          </p>
+        )}
       </div>
       )}
     </>
@@ -367,6 +379,7 @@ function ReadingPage() {
   const week = weekOfDate(todayKST(), SEMESTER_START, TOTAL_WEEKS);
   // 교사도 독서 감상문을 쓸 수 있게 — 저자 id 0(=선생님) 센티넬. 학생 권수·마라톤엔 안 섞인다.
   const authorId = role === "teacher" ? TEACHER_READER_ID : studentId;
+  const cmtToday = useTodayCommentPoints(); // 💬 오늘 이 기기에서 점수가 된 댓글 수
 
   const { data: stats } = useReadingStats();
   // 게시판형 페이지네이션 — n개씩 보기 + 페이지 번호 (fetch는 현재 페이지까지 +1로 다음 페이지 존재 탐지)
@@ -793,6 +806,12 @@ function ReadingPage() {
               className="w-44 rounded-btn border border-ink-200 px-3 py-1.5 text-sm"
             />
           </div>
+          {/* 💬 오늘 받은 댓글 점수 — 달자마자 여기 숫자가 오른다 (이 기기 기록, DB 읽기 없음). 내 점수에는 집계 때 더해진다 */}
+          {role === "student" && cmtToday > 0 && (
+            <p className="border-b border-ink-100 bg-sky-50 px-4 py-2 text-[12.5px] font-medium text-sky-700">
+              💬 오늘 댓글로 +{cmtToday}점 받았어요 · 선생님이 집계할 때 내 점수에 더해져요
+            </p>
+          )}
           <div className="flex flex-wrap gap-1.5 border-b border-ink-100 p-3">
             <button
               onClick={() => setTagFilter(null)}

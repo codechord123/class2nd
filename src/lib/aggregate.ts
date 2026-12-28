@@ -533,8 +533,12 @@ async function aggregateDateInner(
   // 학사일 = 제출이 있는 날 그리고 주말·공휴일이 아닌 날. 할 일 완주·미션 연속·MVP·모둠 대항
   // (독서 모둠 합산 포함)은 모두 이 판정을 공유한다 (사용자 확정). 주말 감상문은 개인 점수만.
   // 📦 기록관(방학식 다음 날부터, lib/archive)인 날도 학사일이 아니다 — 묵은 화면으로 낸 평가가 있어도 경쟁 보상·모둠 합산 없음.
+  // 💬 댓글 점수(_cmt)만 있는 문서는 '제출'이 아니다 — 댓글은 쉬는 날에도 달 수 있어, 예전 판정(문서가 하나라도 있으면)으로는
+  //    등록 안 된 휴업일에 댓글 하나만 달려도 그날이 학사일이 되어 모둠 미션 연속이 끊겼다 (2026-12 에뮬레이터 재현).
+  //    기분(_mood)은 평가가 열린 날에만 고를 수 있어 예전 그대로 둔다.
+  const submitDocs = evalSnap.docs.filter((e) => Object.keys(e.data()).some((k) => k !== "_cmt")).length;
   const isSchoolDay =
-    evalSnap.size > 0 && !isWeekend(date) && !(settings.holidays ?? []).includes(date) && !isArchived(settings, date);
+    submitDocs > 0 && !isWeekend(date) && !(settings.holidays ?? []).includes(date) && !isArchived(settings, date);
   const allDoneSet = new Set<number>();
   if (isSchoolDay)
     for (const s of students) {

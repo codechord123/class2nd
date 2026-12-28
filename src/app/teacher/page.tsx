@@ -87,6 +87,10 @@ const HASH_DEST: Record<string, { t: TTab | "inbox"; v?: string; s?: string }> =
 };
 
 // useSearchParams는 Suspense 안에서 (정적 빌드 요구사항)
+// 🩹 밀린 자동 집계가 멈췄을 때 이 화면이 다시 이어 보는 간격·횟수 (멈췄을 때만 — 평소엔 0번)
+const AUTO_RETRY_MS = 75_000;
+const AUTO_RETRY_MAX = 2;
+
 export default function TeacherPageRoute() {
   return (
     <Suspense fallback={<SkeletonPage />}>
@@ -187,6 +191,13 @@ function TeacherPage() {
 
   // 자동 집계·정산: 교사 화면이 열리면 밀린 하루 집계(자정 기준)와 끝난 세션 정산을 자동 처리
   const autoRan = useRef(false);
+  const autoRetryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (autoRetryTimer.current) clearTimeout(autoRetryTimer.current); // 화면을 떠나면 재시도 취소
+    },
+    []
+  );
   useEffect(() => {
     if (!settings || role !== "teacher" || autoRan.current) return;
     autoRan.current = true;
@@ -202,9 +213,27 @@ function TeacherPage() {
           );
       })
       .catch(() => {});
-    runAutoTasks(settings)
+    // 🩹 밀린 집계가 끝까지 못 갔으면(다른 집계와 겹침·네트워크·한도) 잠시 뒤 이 화면이 한두 번 더 이어서 돌린다 —
+    //    주기 읽기가 아니라 '멈췄을 때만·최대 2번'. 화면을 떠나면 취소되고, 다음에 선생님 화면을 열면 그때 이어받는다.
+    const kick = (attempt: number) =>
+      runAutoTasks(settings)
       .then((r) => {
         if (!r) return;
+        if (r.incomplete) {
+          const where = r.incomplete.from
+            ? `${r.incomplete.from.slice(5)} 집계`
+            : `${r.incomplete.settle}기 정산`;
+          const again = attempt < AUTO_RETRY_MAX;
+          toast(
+            `⚠️ 밀린 자동 집계가 ${where}에서 멈췄어요 (${r.incomplete.reason}) — ${
+              again ? "1분쯤 뒤 자동으로 이어서 해요" : "선생님 화면을 다시 열면 이어서 해요"
+            }`,
+            "warn"
+          );
+          if (again) autoRetryTimer.current = setTimeout(() => void kick(attempt + 1), AUTO_RETRY_MS);
+        } else if (r.resumed && r.aggregatedDates.length === 0 && r.settledPeriods.length === 0) {
+          toast("🤖 아까 끊긴 자동 집계를 이어서 끝냈어요", "success");
+        }
         if (r.aggregatedDates.length) {
           for (const dt of r.aggregatedDates)
             void qc.invalidateQueries({ queryKey: ["dailyScores", dt] });
@@ -293,6 +322,7 @@ function TeacherPage() {
           "error"
         );
       });
+    void kick(0);
   }, [settings, role, qc, toast]);
 
   if (role !== "teacher") {

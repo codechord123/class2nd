@@ -27,7 +27,7 @@ import {
   useSaveReflection,
 } from "@/lib/query/evaluation";
 import { BETA_END } from "@/components/BetaBanner";
-import { useMyTodayReadCount } from "@/lib/query/reading";
+import { useMyTodayReadCount, commentPending, useTodayCommentPoints } from "@/lib/query/reading";
 import { useUiText, uiTextOf } from "@/lib/uiText";
 import JuiceBurst from "@/components/ui/Juice";
 import {
@@ -71,6 +71,7 @@ export function TeamScreen({ mode = "team", aside }: { mode?: "team" | "today"; 
 
   const { data: settings } = useSettings();
   const { data: myEval } = useMyEvaluation(date, studentId);
+  const cmtDevice = useTodayCommentPoints(); // 💬 오늘 이 기기에서 점수가 된 댓글 수 (DB 읽기 없음)
   // 🙂 기분 저장 — 훅은 반드시 조기 반환(교사 화면·로딩)보다 위에서 호출해야 한다.
   //    아래쪽 평가 영역에 두었더니 조건부 호출이 되어 페이지가 통째로 죽었다(React #310).
   const saveMood = useSaveMood(date, role === "student" ? studentId : null);
@@ -257,6 +258,8 @@ export function TeamScreen({ mode = "team", aside }: { mode?: "team" | "today"; 
   const myCriteria = peerCriteria?.[myRole] ?? DEFAULT_PEER_CRITERIA[myRole];
 
   const myRow = todayScores?.[String(studentId)] as DailyScoreRow | undefined;
+  // 💬 오늘 단 댓글 점수 중 아직 집계 전인 몫 — 이 화면에서 "댓글 점수가 안 올라가요"로 보이지 않게 (추가 읽기 0)
+  const cmtPending = commentPending(cmtDevice, myEval, myRow);
   const myCum = (cumScores as Record<string, number> | null)?.[String(studentId)];
 
   // 받은 마음 — 가장 최근 집계일의 칭찬·바라는 점 중 내가 받은 것 (실명 표시)
@@ -1353,9 +1356,24 @@ export function TeamScreen({ mode = "team", aside }: { mode?: "team" | "today"; 
             {(myRow.read ?? 0) > 0 && (
               <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-600">📖 독서 +{myRow.read}</span>
             )}
+            {/* 아래 셋이 빠져 있어 '내 오늘' 합계와 출처가 안 맞았다 — 댓글 점수를 받고도 "안 올라갔다"로 보이던 자리 (2026-12) */}
+            {(myRow.cmt ?? 0) > 0 && (
+              <span className="rounded-full bg-sky-50 px-2 py-0.5 text-sky-700">💬 댓글 +{myRow.cmt}</span>
+            )}
+            {(myRow.best ?? 0) > 0 && (
+              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">👑 오늘의 모둠 +{myRow.best}</span>
+            )}
+            {(myRow.late ?? 0) < 0 && (
+              <span className="rounded-full bg-danger-weak px-2 py-0.5 text-danger">📚 연체 {myRow.late}</span>
+            )}
           </div>
         ) : (
-          <p className="mt-2 text-center text-xs text-ink-400">아직 오늘 점수는 집계 전이에요</p>
+          <p className="mt-2 text-center text-xs text-ink-500">아직 오늘 점수는 집계 전이에요</p>
+        )}
+        {cmtPending > 0 && (
+          <p className="mt-2 text-center text-[12.5px] font-medium text-sky-700">
+            💬 오늘 댓글 +{cmtPending}점 · 선생님이 집계하면 내 점수에 더해져요
+          </p>
         )}
       </section>
 
