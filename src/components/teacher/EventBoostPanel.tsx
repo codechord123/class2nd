@@ -155,15 +155,14 @@ export default function EventBoostPanel() {
             className="flex items-center justify-between rounded-btn bg-ink-50 px-3 py-2"
           >
             <span className="text-sm font-bold text-ink-800">{m.label}</span>
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs text-ink-400">×</span>
-              <NumberStepper
-                value={cur[m.key] as number}
-                min={1}
-                max={5}
-                onChange={(v) => set({ [m.key]: v } as Partial<EventBoost>)}
-              />
-            </div>
+            {/* 배수는 '×2'로 — 예전엔 '× +2'로 보여 더하기 점수처럼 읽혔다 */}
+            <NumberStepper
+              value={cur[m.key] as number}
+              min={1}
+              max={5}
+              format={(v) => `×${v}`}
+              onChange={(v) => set({ [m.key]: v } as Partial<EventBoost>)}
+            />
           </div>
         ))}
       </div>

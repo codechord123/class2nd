@@ -52,8 +52,8 @@ export const FIND_ENTRIES: FindEntry[] = [
   { label: "리포트", nav: ST, sub: ["리포트"], href: teacherUrl("students", "report"), keys: "데일리 일일 점수 날짜별 기간 항목 표" },
   { label: "이의제기", nav: ST, sub: ["점수 보정"], href: adj("appeal", "#panel-appeal"), keys: "점수 이의 조정 반려 틀렸어요" },
   { label: "숨은 기여", nav: ST, sub: ["점수 보정"], href: adj("appeal", "#panel-hidden"), keys: "숨은 기여 추천 몰래 도운 친구" },
-  { label: "교사 보너스 점수", nav: ST, sub: ["점수 보정", "보너스·이벤트"], href: adj("bonus"), keys: "보너스 점수 주기 더하기 가산 개인 점수" },
-  { label: "이벤트 점수 배수", nav: ST, sub: ["점수 보정", "보너스·이벤트"], href: adj("bonus", "#adj-event"), keys: "이벤트 배수 두 배 2배 기간 독서 이벤트" },
+  { label: "교사 보너스 점수", nav: ST, sub: ["점수 보정", "보너스 점수"], href: adj("bonus"), keys: "보너스 점수 주기 더하기 가산 개인 점수" },
+  { label: "이벤트 점수 배수", nav: ST, sub: ["점수 보정", "이벤트 점수"], href: adj("event"), keys: "이벤트 점수 수정 고치기 배수 두 배 2배 기간 독서 이벤트 거북이 독서 점수 칭찬 미션 MVP 페어플레이" },
   { label: "실버 지급·차감", nav: ST, sub: ["점수 보정", "실버·골드"], href: adj("money"), keys: "실버 토큰 주기 빼기 전원 지급 여러 명 차감 보정" },
   { label: "학급 골드", nav: ST, sub: ["점수 보정", "실버·골드"], href: adj("money", "#adj-gold"), keys: "골드 토큰 보정 보너스 학급 공용" },
   { label: "세션(2주) 보상 정산", nav: ST, sub: ["점수 보정", "정산·이관"], href: adj("settle"), keys: "정산 2주 기 보상 저축 이자 모둠 대항" },
@@ -106,7 +106,7 @@ export const FIND_ENTRIES: FindEntry[] = [
   { label: "독서 권수 보정", nav: "/reading", sub: ["관리", "권수 보정·중복"], href: "/reading?v=manage&s=adjust", keys: "권수 고치기 1학기 보정 독서 점수" },
   { label: "중복 감상문 점검", nav: "/reading", sub: ["관리", "권수 보정·중복"], href: "/reading?v=manage&s=adjust#read-dup", keys: "같은 책 두 번 중복 베낀 글" },
   { label: "감상문 모음집", nav: "/reading", sub: ["관리", "감상문집"], href: "/reading?v=manage&s=print", keys: "감상문집 출판 문집 책 만들기 인쇄" },
-  { label: "거북이 응원 이벤트", nav: "/reading", sub: ["관리", "거북이 이벤트"], href: "/reading?v=manage&s=event", keys: "거북이 클릭 응원 깜짝 이벤트 목표 횟수" },
+  { label: "거북이 응원 이벤트", nav: "/reading", sub: ["관리", "거북이 응원 이벤트"], href: "/reading?v=manage&s=event", keys: "거북이 클릭 응원 깜짝 이벤트 목표 횟수" },
 
   // ── 생활 › 자리 ──
   { label: "자리표", nav: "/seats", href: "/seats", keys: "자리 배치 모둠 일정 기" },

@@ -69,7 +69,7 @@ import type { ClassSettings } from "@/types";
 
 // 3·4단(세그먼트·분류) — 주소(?v= · ?s=)에 남긴다. 새로고침·뒤로 가기·즐겨찾기·찾기 칸이 그 자리로 데려온다.
 const S_VIEWS = ["board", "report", "adjust", "check", "award"] as const;
-const ADJ_SECS = ["appeal", "bonus", "reading", "money", "settle"] as const;
+const ADJ_SECS = ["appeal", "bonus", "event", "reading", "money", "settle"] as const;
 const SET_SECS = ["rules", "eval", "notice", "accounts", "seats", "export", "backup", "etc"] as const;
 const LOG_VIEWS = ["log", "mood"] as const;
 const pick = <K extends string>(x: string | null, allowed: readonly K[], d: K): K =>
@@ -82,6 +82,7 @@ const HASH_DEST: Record<string, { t: TTab | "inbox"; v?: string; s?: string }> =
   "panel-mood": { t: "log", v: "mood" },
   "panel-appeal": { t: "students", v: "adjust", s: "appeal" },
   "panel-hidden": { t: "students", v: "adjust", s: "appeal" },
+  "adj-event": { t: "students", v: "adjust", s: "event" }, // 옛 '보너스·이벤트' 안의 자리 (2026-12 따로 뺌)
   "panel-seat-approve": { t: "today" },
   "panel-password": { t: "settings", s: "accounts" },
 };
@@ -461,7 +462,9 @@ function TeacherPage() {
           <SideSections
             sections={[
               { key: "appeal", label: "이의제기·숨은 기여", desc: "학생이 올린 것 처리" },
-              { key: "bonus", label: "보너스·이벤트", desc: "개인 보너스·점수 배수·베플" },
+              { key: "bonus", label: "보너스 점수", desc: "개인 보너스·베플 다시 계산" },
+              // 2026-12 사용자 "거북이 독서 점수 등 이벤트 점수 수정 메뉴가 안 보이는데" — '보너스·이벤트' 안 둘째 칸이라 이름이 목록에 없었다
+              { key: "event", label: "이벤트 점수", desc: "기간 동안 칭찬·MVP·독서 점수 배수" },
               { key: "reading", label: "독서 보정", desc: "독서 › 관리로 옮겼어요" },
               { key: "money", label: "실버·골드", desc: "지급·차감·학급 골드" },
               { key: "settle", label: "정산·이관", desc: "2주 정산·1학기 실버 합치기" },
@@ -482,11 +485,13 @@ function TeacherPage() {
             {adjSec === "bonus" && (
               <>
                 <BonusPanel />
-                <div id="adj-event">
-                  <EventBoostPanel />
-                </div>
                 <BestPlayerRecalcPanel />
               </>
+            )}
+            {adjSec === "event" && (
+              <div id="adj-event">
+                <EventBoostPanel />
+              </div>
             )}
             {adjSec === "reading" && (
               <MovedNote what="독서 권수 보정 · 중복 감상문 점검" where="독서 › 관리" href="/reading?v=manage&s=adjust" />

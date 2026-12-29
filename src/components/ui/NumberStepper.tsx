@@ -6,12 +6,15 @@ export default function NumberStepper({
   min = -99,
   max = 99,
   className = "",
+  format,
 }: {
   value: number;
   onChange: (v: number) => void;
   min?: number;
   max?: number;
   className?: string;
+  /** 숫자를 보여 주는 모양 — 없으면 더하기 점수처럼 '+N'. 배수(×2)처럼 '+'가 어울리지 않는 값에 쓴다 */
+  format?: (v: number) => string;
 }) {
   const clamp = (v: number) => Math.min(max, Math.max(min, v));
   const btn =
@@ -28,7 +31,7 @@ export default function NumberStepper({
         −
       </button>
       <span className="tnum w-9 text-center text-base font-bold text-ink-900">
-        {value > 0 ? `+${value}` : value}
+        {format ? format(value) : value > 0 ? `+${value}` : value}
       </span>
       <button
         type="button"
