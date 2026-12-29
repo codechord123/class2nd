@@ -66,6 +66,7 @@ export const FIND_ENTRIES: FindEntry[] = [
   { label: "담임 일지", nav: LOG, sub: ["일지"], href: LOG, keys: "일지 쓰기 상담 기록 관찰 모아보기 태그 학생별" },
   { label: "선생님 메모장", nav: LOG, sub: ["일지"], href: `${LOG}#log-memo`, keys: "메모 적어 두기" },
   { label: "감정", nav: LOG, sub: ["감정"], href: teacherUrl("log", "mood"), keys: "감정 체크 기분 추이 통계 관찰 지도" },
+  { label: "학생별 돌아보기 · 편지 보내기", nav: LOG, sub: ["감정"], href: `${teacherUrl("log", "mood")}#mood-student`, keys: "학생 감정 흐름 관찰 기록 편지 쓰기 보내기 상담 인쇄" },
 
   // ── 선생님 › 교실 도구 ──
   { label: "칠판", nav: "/tools", href: "/tools/board", keys: "전자칠판 판서 글씨 펜 자주 쓰는 칠판" },
@@ -119,6 +120,8 @@ export const FIND_ENTRIES: FindEntry[] = [
   { label: "헌법·법률", nav: "/rules", href: "/rules", keys: "법전 규칙 조항" },
   { label: "투표·건의", nav: "/vote", href: "/vote", keys: "투표 건의 게시판 법률 제안 숨은 기여 추천" },
   { label: "마음 나누기", nav: "/us", href: "/us", keys: "감정 날씨 담벼락 공감 나와 우리" },
+  { label: "우체통 — 학생에게 편지", nav: "/us", href: "/us#us-letters", keys: "우체통 편지 쓰기 보내기 답장 주고받은 편지" },
+  { label: "학생별 오늘 감정", nav: "/us", href: "/us#us-mood", keys: "감정 기분 오늘 이름 살펴볼 친구" },
   { label: "실시간 질문 (학생 화면)", nav: "/live", href: "/live", keys: "학생 답하기 질문 받기" },
   { label: "안내", nav: "/guide", href: "/guide", keys: "사용법 점수 규칙 설명" },
 ];

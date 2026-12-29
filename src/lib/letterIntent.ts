@@ -1,41 +1,7 @@
-// 💌 "이 아이에게 편지 쓰기"로 건너갈 때 받는 사람·첫 문장을 들고 가는 쪽지.
-// 감정 패널(교사 '일지·감정' 탭)·마음 담벼락(/us)에서 누르면 편지 패널(교사 '오늘' 탭)이 열리며
-// 그 학생이 골라진 채 이모티콘이 담긴 첫 문장이 채워진다 (2026-10-12 사용자 요청).
-// 탭 전환은 같은 페이지 안, 담벼락에서는 클라이언트 이동이라 모듈 변수로 충분하지만
-// 새로고침에도 살아남도록 sessionStorage에도 둔다 (막힌 기기는 조용히 모듈 변수만).
+// 💌 편지 첫 문장 — 감정 칩·마음 담벼락에서 "이 아이에게 편지 쓰기"를 누르면 채워 주는 글 (2026-10-12 사용자 요청).
+// 예전엔 받는 사람·첫 문장을 쪽지(sessionStorage)에 담아 편지함으로 건너갔다. 2026-12부터는 학생을 고른
+// 그 화면의 편지 칸(teacher/StudentLetterBox)에서 바로 쓰므로 쪽지는 없애고 첫 문장 만들기만 남겼다.
 import { MOOD_FACES, MOOD_LABELS } from "@/lib/query/mood";
-
-export interface LetterIntent {
-  sid: number;
-  text: string;
-}
-
-const KEY = "class2nd-letter-intent";
-let pending: LetterIntent | null = null;
-
-export function setLetterIntent(i: LetterIntent) {
-  pending = i;
-  try {
-    sessionStorage.setItem(KEY, JSON.stringify(i));
-  } catch {}
-}
-
-export function peekLetterIntent(): LetterIntent | null {
-  if (pending) return pending;
-  try {
-    const raw = sessionStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as LetterIntent) : null;
-  } catch {
-    return null;
-  }
-}
-
-export function clearLetterIntent() {
-  pending = null;
-  try {
-    sessionStorage.removeItem(KEY);
-  } catch {}
-}
 
 /** 오늘 고른 기분(0~5)으로 편지 첫머리 — 선생님이 이어 쓰거나 고쳐 쓴다 */
 export function moodLetterText(v: number): string {

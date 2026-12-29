@@ -6,8 +6,7 @@
 import { useArchived } from "@/lib/archive";
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { setLetterIntent, wordLetterText } from "@/lib/letterIntent";
+import { wordLetterText } from "@/lib/letterIntent";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/stores/session";
 import { useSettings, useSaveSettings } from "@/lib/query/settings";
@@ -38,6 +37,8 @@ import EmptyState from "@/components/ui/EmptyState";
 import Collapsible from "@/components/ui/Collapsible";
 import { useFeedback } from "@/components/ui/Feedback";
 import MoodCalendar from "@/components/us/MoodCalendar";
+import TeacherDesk, { US_LETTER_TEXT_ID } from "@/components/us/TeacherDesk";
+import { focusLetterBox, useLetterDrafts } from "@/components/teacher/StudentLetterBox";
 
 const nm = (id: number) => studentById.get(id)?.name ?? `${id}번`;
 const hhmm = (ts: number) => {
@@ -52,7 +53,6 @@ export default function UsPage() {
   const myId = role === "student" ? studentId : null;
   const today = todayKST();
   const qc = useQueryClient();
-  const router = useRouter();
   const { toast } = useFeedback();
   const { data: settings } = useSettings();
   const saveSettings = useSaveSettings();
@@ -63,8 +63,12 @@ export default function UsPage() {
   const { data: weather } = useWeather(today, !!role);
   const { data: cards, isLoading, error, isFetching } = useMoodCards(today, !!role && (wallOpen || isTeacher));
   // 달력 주인: 학생은 본인, 선생님은 고른 학생 (선생님 모드에서 달력이 통째로 사라지던 문제 — 2026-10-09)
-  const [calPick, setCalPick] = useState<number>(() => students.find((s) => !s.inactive)?.id ?? 1);
-  const calId = myId ?? (isTeacher ? calPick : null);
+  // 선생님이 고른 학생 하나가 달력·편지 칸을 같이 움직인다 (2026-12 — 학생별 감정·우체통을 이 화면에 모음).
+  // 아직 안 골랐으면 달력만 첫 학생으로 보여 주고, 편지 칸은 '학생 선택'으로 둔다(받는 사람을 미리 정해 두지 않는다).
+  const [pick, setPick] = useState<number | null>(null);
+  const firstId = useMemo(() => students.find((s) => !s.inactive)?.id ?? 1, []);
+  const calId = myId ?? (isTeacher ? (pick ?? firstId) : null);
+  const drafts = useLetterDrafts(); // 💌 학생마다 따로 쓰던 편지 (선생님)
   const { data: self } = useMoodSelf(calId);
   const post = usePostCard(today, myId);
   const reactor = isTeacher ? ("teacher" as const) : myId;
@@ -202,6 +206,9 @@ export default function UsPage() {
           </Link>
         )}
       </Card>
+
+      {/* 👩‍🏫 선생님 칸 — 학생별 오늘 감정(펼칠 때만) + 우체통 */}
+      {isTeacher && <TeacherDesk today={today} pick={pick} onPick={setPick} drafts={drafts} />}
 
       {/* 🧭 내 마음 이름 붙이기 */}
       {myId != null && (
@@ -423,8 +430,10 @@ export default function UsPage() {
                     reactor={reactor}
                     isTeacher={isTeacher}
                     onLetter={() => {
-                      setLetterIntent({ sid: c.sid, text: wordLetterText(c.word) });
-                      router.push("/inbox#letters");
+                      // 편지함으로 건너가지 않고 이 화면의 우체통 칸에서 바로 (2026-12)
+                      setPick(c.sid);
+                      drafts.seed(c.sid, wordLetterText(c.word));
+                      focusLetterBox(US_LETTER_TEXT_ID);
                     }}
                     onReact={async (k) => {
                       try {
@@ -460,8 +469,8 @@ export default function UsPage() {
         <Collapsible title={isTeacher ? "📅 학생 감정 달력" : "📅 나의 감정 달력"} defaultOpen>
           {isTeacher && (
             <select
-              value={calPick}
-              onChange={(e) => setCalPick(Number(e.target.value))}
+              value={calId}
+              onChange={(e) => setPick(Number(e.target.value))}
               className="mb-3 min-h-11 w-full rounded-btn border border-ink-300 px-3 text-sm font-bold"
               aria-label="달력을 볼 학생"
             >

@@ -14,69 +14,38 @@ import { revealPanel } from "@/lib/revealPanel";
 import { brandHeader, esc, openPrintWindow } from "@/lib/exportDoc";
 import MoodStats from "@/components/teacher/MoodStats";
 import MoodMap from "@/components/teacher/MoodMap";
-import { useDaySubmissions } from "@/lib/query/evaluation";
-import { moodLetterText, setLetterIntent } from "@/lib/letterIntent";
+import MoodTodayBody, { useLiveMoodHist } from "@/components/teacher/MoodToday";
+import StudentLetterBox, { focusLetterBox, useLetterDrafts } from "@/components/teacher/StudentLetterBox";
+import { moodLetterText } from "@/lib/letterIntent";
 import {
   LOW_STREAK_DAYS,
   MOOD_FACES,
   MOOD_LABELS,
-  dayAverage,
   lowStreak,
-  needsAttention,
   recentMoods,
-  useMoodHistory,
   useSaveTeacherMood,
 } from "@/lib/query/mood";
 
 const nm = (id: number) => studentById.get(id)?.name ?? `${id}번`;
 const fmtDay = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+const LETTER_TEXT_ID = "mood-letter-text";
 
-export default function MoodPanel({ onGoLetters }: { onGoLetters?: () => void } = {}) {
+export default function MoodPanel() {
   const { toast } = useFeedback();
   const today = todayKST();
-  const { data: histRaw, isLoading, error } = useMoodHistory(true);
-  // ⚠️ moodHistory는 하루 집계 때 채워져서, 낮 동안엔 오늘 고른 기분이 안 보였다
-  //    (2026-10-21 사용자 지적: "오늘 기록된 기분이 아직 없어요"). 오늘 치는 원본 제출에서
-  //    바로 읽어 겹쳐 쓴다 — '오늘 제출 현황'과 같은 캐시라 추가 읽기 없음.
-  const { data: subs, refetch: refetchToday, isFetching: todayFetching } = useDaySubmissions(today);
-  const hist = useMemo(() => {
-    const live: Record<string, number> = {};
-    for (const e of subs ?? []) {
-      const v = e.data._mood;
-      if (typeof v === "number" && v >= 0 && v <= 5) live[String(e.id)] = v;
-    }
-    if (!histRaw && !Object.keys(live).length) return histRaw;
-    const base = histRaw ?? { byDate: {}, teacher: {} };
-    return { ...base, byDate: { ...base.byDate, [today]: { ...(base.byDate[today] ?? {}), ...live } } };
-  }, [histRaw, subs, today]);
+  // 감정 기록 + 오늘 치 덧씌우기 — 마음 나누기의 선생님 칸과 같은 캐시 (MoodToday)
+  const { hist, isLoading, error, refetchToday, todayFetching } = useLiveMoodHist(today);
   const saveTeacherMood = useSaveTeacherMood();
 
   const active = useMemo(() => students.filter((s) => !s.inactive), []);
-  const ids = useMemo(() => active.map((s) => s.id), [active]);
-  const attention = useMemo(() => needsAttention(hist, ids, today), [hist, ids, today]);
-  const avg = dayAverage(hist, today);
   const [sel, setSel] = useState<number | null>(null);
+  const drafts = useLetterDrafts(); // 💌 학생마다 따로 쓰던 편지
 
   // 교사 관찰 입력 (선택 — 매번 하는 게 아니라 필요할 때만)
   const [obsDate, setObsDate] = useState(today);
   const [obsV, setObsV] = useState<number | null>(null);
   const [obsNote, setObsNote] = useState("");
   const [busy, setBusy] = useState(false);
-
-  // ?? {} 를 그대로 쓰면 매 렌더 새 객체라 아래 useMemo가 항상 다시 돈다
-  const todayRow = useMemo(() => hist?.byDate?.[today] ?? {}, [hist, today]);
-  const sorted = useMemo(
-    () =>
-      [...active].sort((a, b) => {
-        const va = todayRow[String(a.id)];
-        const vb = todayRow[String(b.id)];
-        if (va == null && vb == null) return a.id - b.id;
-        if (va == null) return 1; // 미입력은 뒤로
-        if (vb == null) return -1;
-        return va - vb; // 낮은 아이가 앞으로
-      }),
-    [active, todayRow]
-  );
 
   async function saveObs() {
     if (sel == null || busy) return;
@@ -116,10 +85,13 @@ export default function MoodPanel({ onGoLetters }: { onGoLetters?: () => void } 
     openPrintWindow(`${nm(id)} 감정 기록`, body);
   }
 
-  // 💌 이모티콘을 누르면 그 기분이 담긴 첫 문장과 함께 편지 쓰기로 (2026-10-12 사용자 요청)
+  // 💌 이모티콘을 누르면 그 아이가 골라지고, 그 기분이 담긴 첫 문장과 함께 아래 편지 칸으로.
+  //    (2026-10-12 사용자 요청 → 2026-12 "여기에 편지 보내기도 있어야 하는데 학생 클릭하면":
+  //     예전엔 편지함으로 건너갔다. 이제 이 화면에서 바로 쓰고 보낸다)
   function writeLetter(id: number, v: number) {
-    setLetterIntent({ sid: id, text: moodLetterText(v) });
-    onGoLetters?.();
+    setSel(id);
+    drafts.seed(id, moodLetterText(v));
+    focusLetterBox(LETTER_TEXT_ID);
   }
 
   const trend = sel != null ? recentMoods(hist, sel, 30) : [];
@@ -140,103 +112,18 @@ export default function MoodPanel({ onGoLetters }: { onGoLetters?: () => void } 
           </button>
         }
       >
-        {error ? (
-          <p className="mt-3 rounded-btn bg-rose-50 px-3 py-2.5 text-[13px] font-bold text-rose-700">
-            ⚠️ 감정 기록을 읽지 못했어요 — Firebase 콘솔에 최신 firestore.rules를 게시해 주세요.
-          </p>
-        ) : null}
-
-        {avg != null && (
-          <p className="mt-3 text-sm text-ink-700">
-            오늘 반 평균 <b className="tnum text-brand-strong">{avg.toFixed(1)}</b> / 5 ·{" "}
-            {Object.keys(todayRow).length}명 기록
-          </p>
-        )}
-
-        {attention.length > 0 && (
-          <div className="mt-3 rounded-btn bg-rose-50 p-3 ring-1 ring-rose-200">
-            <p className="text-xs font-bold text-rose-800">
-              🔴 살펴볼 친구 {attention.length}명 — 오늘 많이 힘들거나, {LOW_STREAK_DAYS}회 이상
-              이어서 힘든 아이예요
-            </p>
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {attention.map((a) => (
-                <span
-                  key={a.id}
-                  className="inline-flex items-center overflow-hidden rounded-full bg-white text-xs font-bold text-rose-800 ring-1 ring-rose-300"
-                >
-                  <button onClick={() => setSel(a.id)} className="press py-1.5 pl-3 pr-1.5">
-                    {nm(a.id)}
-                    {a.streak >= LOW_STREAK_DAYS && (
-                      <span className="tnum ml-1 opacity-70">연속 {a.streak}</span>
-                    )}
-                  </button>
-                  {a.today != null && (
-                    <button
-                      onClick={() => writeLetter(a.id, a.today!)}
-                      title={`${nm(a.id)}에게 편지 쓰기`}
-                      aria-label={`${nm(a.id)}에게 편지 쓰기`}
-                      className="press border-l border-rose-200 px-2 py-1 text-sm leading-none hover:bg-rose-50"
-                    >
-                      {MOOD_FACES[a.today]}
-                    </button>
-                  )}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {isLoading ? (
-          <p className="mt-3 text-sm text-ink-400">불러오는 중…</p>
-        ) : !Object.keys(todayRow).length ? (
-          <EmptyState
-            emoji="🙂"
-            title="오늘 기록된 기분이 아직 없어요"
-            desc="아이들이 오늘 화면에서 기분을 고르면 여기에 모여요."
-          />
-        ) : (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {sorted.map((s) => {
-              const v = todayRow[String(s.id)];
-              const streak = lowStreak(hist, s.id);
-              return (
-                <span
-                  key={s.id}
-                  className={`inline-flex items-center overflow-hidden rounded-full text-xs font-bold ring-1 ${
-                    v == null
-                      ? "bg-ink-50 text-ink-400 ring-ink-200"
-                      : v <= 1
-                        ? "bg-rose-50 text-rose-700 ring-rose-200"
-                        : v <= 2
-                          ? "bg-amber-50 text-amber-700 ring-amber-200"
-                          : "bg-white text-ink-700 ring-ink-200"
-                  } ${sel === s.id ? "ring-2 ring-brand" : ""}`}
-                >
-                  {/* 이름 = 추이 보기 · 이모티콘 = 그 기분으로 편지 쓰기 */}
-                  <button onClick={() => setSel(s.id)} className="press py-1.5 pl-2.5 pr-1">
-                    {s.name}
-                    {streak >= LOW_STREAK_DAYS && <span className="tnum text-[10px]">·{streak}</span>}
-                  </button>
-                  {v == null ? (
-                    <span className="py-1.5 pl-0.5 pr-2.5 text-sm leading-none">—</span>
-                  ) : (
-                    <button
-                      onClick={() => writeLetter(s.id, v)}
-                      title={`${s.name}에게 편지 쓰기`}
-                      aria-label={`${s.name}에게 편지 쓰기`}
-                      className="press py-1 pl-1 pr-2.5 text-sm leading-none hover:scale-110"
-                    >
-                      {MOOD_FACES[v]}
-                    </button>
-                  )}
-                </span>
-              );
-            })}
-          </div>
-        )}
+        <MoodTodayBody
+          hist={hist}
+          today={today}
+          isLoading={isLoading}
+          error={error}
+          sel={sel}
+          onPick={setSel}
+          onLetter={writeLetter}
+        />
         <p className="mt-2 text-[11px] text-ink-400">
-          💌 <b>이모티콘을 누르면</b> 그 기분이 담긴 편지 쓰기로, 이름을 누르면 아래 흐름 보기로 가요.
+          💌 <b>이모티콘을 누르면</b> 그 기분이 담긴 첫 문장과 함께 아래 &lsquo;학생별 돌아보기&rsquo;의 편지 칸으로, 이름을
+          누르면 그 아이 흐름 보기로 가요.
           <br />
           🔒 아이들은 <b>서로의 기분을 볼 수 없어요</b> — 비교·놀림이 생기면 솔직하게 고르지
           못하니까요. 기분은 점수·할 일 완주에 들어가지 않습니다. 학생 화면엔 이름 없는
@@ -332,7 +219,8 @@ export default function MoodPanel({ onGoLetters }: { onGoLetters?: () => void } 
             {/* 교사 관찰 — 선택. 매번 적을 필요 없고, 눈에 밟히는 날만 남긴다 */}
             <div className="mt-4 rounded-btn bg-ink-50 p-3">
               <p className="text-[13px] font-bold text-ink-700">
-                👩‍🏫 선생님 관찰 <span className="font-normal text-ink-400">— 필요할 때만 남기세요</span>
+                👩‍🏫 선생님 관찰{" "}
+                <span className="font-normal text-ink-500">— 선생님만 봐요 · 필요할 때만 남기세요</span>
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <input
@@ -386,6 +274,16 @@ export default function MoodPanel({ onGoLetters }: { onGoLetters?: () => void } 
                 </button>
               </div>
             </div>
+
+            {/* 💌 이 아이에게 바로 편지 — 관찰(선생님만 봄)과 헷갈리지 않게 칸을 따로, 받는 사람 이름을 버튼에 */}
+            <StudentLetterBox
+              key={sel}
+              sid={sel}
+              text={drafts.textOf(sel)}
+              onText={(t) => drafts.setText(sel, t)}
+              textId={LETTER_TEXT_ID}
+              className="mt-3 rounded-btn p-3 ring-1 ring-ink-200"
+            />
           </>
         )}
       </Card>

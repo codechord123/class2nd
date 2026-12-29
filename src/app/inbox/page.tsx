@@ -13,7 +13,6 @@ import { useFeedback } from "@/components/ui/Feedback";
 import LetterBoard from "@/components/teacher/LetterBoard";
 import LetterPanel from "@/components/teacher/LetterPanel";
 import SegmentedControl from "@/components/ui/SegmentedControl";
-import { peekLetterIntent } from "@/lib/letterIntent";
 import NotificationBoard from "@/components/teacher/NotificationBoard";
 import WrapupPanel from "@/components/teacher/WrapupPanel";
 import { wrapupSeason } from "@/lib/query/wrapup";
@@ -72,7 +71,7 @@ function InboxPage() {
 
 /** 💌 편지함 — 모든 편지 게시판 + 위에 '편지 쓰기' (예전엔 관리 화면에 따로 있던 것을 한 곳으로) */
 function Letters() {
-  const [compose, setCompose] = useState(() => !!peekLetterIntent());
+  const [compose, setCompose] = useState(false);
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
